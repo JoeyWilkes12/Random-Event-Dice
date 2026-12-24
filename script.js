@@ -527,6 +527,7 @@ class DiceGame {
             playerList: document.getElementById('player-list'),
             panelWidthDisplay: document.getElementById('panel-width-display'),
             playerList: document.getElementById('player-list'),
+            playerOrderStatus: document.getElementById('player-order-status'),
             addPlayerBtn: document.getElementById('add-player-btn'),
             toggleTimerBtn: document.getElementById('toggle-timer-visibility')
         };
@@ -1113,6 +1114,7 @@ class DiceGame {
     }
 
     toggleSettings() {
+        this.endPlayerDrag?.(false);
         this.dom.settingsContent.classList.toggle('collapsed');
         const isOpen = !this.dom.settingsContent.classList.contains('collapsed');
         this.dom.settingsToggle.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
@@ -1134,6 +1136,7 @@ class DiceGame {
     renderPlayerList() {
         if (!this.dom.playerList) return;
 
+        this.endPlayerDrag?.(false);
         this.dom.playerList.innerHTML = '';
         const playerCount = Object.keys(this.settings.players).length;
 
@@ -1141,6 +1144,7 @@ class DiceGame {
             const playerName = this.settings.players[i] || `Player ${i}`;
             this.addPlayerInputToDOM(i, playerName);
         }
+        this.numberPlayerRows();
     }
 
     addPlayerInputToDOM(index, name) {
@@ -1149,16 +1153,28 @@ class DiceGame {
         item.dataset.playerIndex = index;
         item.style.cssText = 'display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;';
 
+        const handle = document.createElement('button');
+        handle.type = 'button';
+        handle.className = 'player-drag-handle';
+        handle.setAttribute('aria-describedby', 'player-order-hint');
+        handle.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4h3v3H7zM14 4h3v3h-3zM7 10.5h3v3H7zM14 10.5h3v3h-3zM7 17h3v3H7zM14 17h3v3h-3z"/></svg>';
+        handle.addEventListener('pointerdown', (e) => this.startPlayerDrag(e, item));
+        handle.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            if (this.endPlayerDrag) return;
+            this.movePlayer(item, item.dataset.playerIndex - 1 + (e.key === 'ArrowUp' ? -1 : 1));
+            item.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        });
+
         const label = document.createElement('span');
-        label.textContent = `${index}.`;
+        label.className = 'player-order';
         label.style.cssText = 'width: 24px; color: var(--secondary-color); font-weight: 600;';
 
         const input = document.createElement('input');
         input.type = 'text';
         input.value = name;
-        input.placeholder = `Player ${index}`;
         input.className = 'player-name-input';
-        input.setAttribute('aria-label', `Player ${index} name`);
         input.addEventListener('input', () => this.savePlayersFromUI());
         input.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--input-text); font-family: inherit;';
 
@@ -1166,17 +1182,142 @@ class DiceGame {
         removeBtn.type = 'button';
         removeBtn.textContent = '×';
         removeBtn.className = 'remove-player-btn';
-        removeBtn.setAttribute('aria-label', `Remove player ${index}`);
         removeBtn.style.cssText = 'width: 28px; height: 28px; background: transparent; border: 1px solid var(--accent-color); border-radius: 4px; color: var(--accent-color); cursor: pointer; font-size: 1.25rem; line-height: 1;';
-        removeBtn.addEventListener('click', () => this.removePlayerFromList(index));
+        removeBtn.addEventListener('click', () => this.removePlayerFromList(Number(item.dataset.playerIndex)));
 
+        item.appendChild(handle);
         item.appendChild(label);
         item.appendChild(input);
         item.appendChild(removeBtn);
         this.dom.playerList.appendChild(item);
     }
 
+    // Match every row's number and labels to its place in the list
+    numberPlayerRows() {
+        const items = [...this.dom.playerList.children];
+        items.forEach((item, i) => {
+            const input = item.querySelector('.player-name-input');
+            item.dataset.playerIndex = i + 1;
+            item.querySelector('.player-order').textContent = `${i + 1}.`;
+            input.placeholder = `Player ${i + 1}`;
+            input.setAttribute('aria-label', `Player ${i + 1} name`);
+            item.querySelector('.remove-player-btn').setAttribute('aria-label', `Remove player ${i + 1}`);
+            item.querySelector('.player-drag-handle').setAttribute('aria-label',
+                `Move ${input.value || `Player ${i + 1}`}, ${i + 1} of ${items.length}`);
+        });
+    }
+
+    movePlayer(item, to) {
+        const items = [...this.dom.playerList.children];
+        const from = items.indexOf(item);
+        if (to === from || to < 0 || to >= items.length) return;
+
+        // Move the other rows around this one, so its handle keeps focus
+        item.before(...items.slice(from + 1, to + 1));
+        item.after(...items.slice(to, from));
+        const previousIds = [...this.dom.playerList.children].map(row => Number(row.dataset.playerIndex));
+
+        // With no game to continue, the first player is up next. The unfinished turn was someone else's.
+        const newFirst = !this.isPlaying && !this.isExpired && this.analytics.currentPlayerIndex !== previousIds[0];
+        if (newFirst) {
+            this.analytics.currentPlayerIndex = previousIds[0];
+            this.analytics.currentTurnRolls = 0;
+            this.analytics.currentTurnStartTime = null;
+        }
+        this.savePlayersFromUI(previousIds);
+        if (newFirst) this.updateAnalyticsUI();
+        this.dom.playerOrderStatus.textContent = `${this.settings.players[to + 1]} moved to ${to + 1} of ${items.length}`;
+    }
+
+    // Rows only shift visually during a drag. The list changes once, on drop.
+    startPlayerDrag(e, item) {
+        const list = this.dom.playerList;
+        const items = [...list.children];
+        if (e.button !== 0 || !e.isPrimary || this.endPlayerDrag || items.length < 2) return;
+
+        const handle = e.currentTarget;
+        handle.setPointerCapture(e.pointerId);
+        const from = items.indexOf(item);
+        const step = items[1].offsetTop - items[0].offsetTop;
+        const startY = e.clientY;
+        const itemTop = item.getBoundingClientRect().top;
+        const contentTop = itemTop - list.getBoundingClientRect().top + list.scrollTop;
+        const listeners = new AbortController();
+        const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+        let y = startY;
+        let to = from;
+        let moved = false;
+        let frame = 0;
+
+        const autoScroll = () => {
+            const box = list.getBoundingClientRect();
+            // Measured from the start for a row picked up at the edge, so it does not jump
+            const top = Math.min(Math.max(box.top, 0) + 40, startY);
+            const bottom = Math.max(Math.min(box.bottom, window.innerHeight) - 40, startY);
+            const past = y < top ? y - top : y > bottom ? y - bottom : 0;
+            if (!past) return;
+            const distance = clamp(Math.sign(past) * Math.ceil(Math.abs(past) / 5), -10, 10);
+            const before = list.scrollTop;
+            list.scrollTop += distance;
+            // At the end of the list, bring any part outside the window into view
+            if (list.scrollTop === before && (past < 0 ? box.top < 0 : box.bottom > window.innerHeight)) {
+                window.scrollBy({ top: distance, behavior: 'instant' });
+            }
+        };
+
+        const place = () => {
+            const box = list.getBoundingClientRect();
+            const top = clamp(y - (startY - itemTop), box.top, box.bottom - item.offsetHeight);
+            const offset = clamp(top - box.top + list.scrollTop - contentTop, -from * step, (items.length - 1 - from) * step);
+            to = from + Math.round(offset / step);
+            items.forEach((row, i) => {
+                const shift = i > from && i <= to ? -1 : i < from && i >= to ? 1 : 0;
+                row.style.transform = `translateY(${row === item ? offset : shift * step}px)`;
+                row.querySelector('.player-order').textContent = `${(row === item ? to : i + shift) + 1}.`;
+            });
+        };
+
+        const tick = () => {
+            if (moved) {
+                autoScroll();
+                place();
+            }
+            frame = requestAnimationFrame(tick);
+        };
+
+        this.endPlayerDrag = (drop) => {
+            if (drop && moved) place();
+            this.endPlayerDrag = null;
+            cancelAnimationFrame(frame);
+            listeners.abort();
+            if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+            list.classList.remove('is-reordering');
+            item.classList.remove('is-dragging');
+            items.forEach(row => { row.style.transform = ''; });
+            this.numberPlayerRows();
+            if (drop) this.movePlayer(item, to);
+        };
+
+        const on = (target, type, handler) => target.addEventListener(type, (ev) => {
+            if (ev.pointerId === undefined || ev.pointerId === e.pointerId) handler(ev);
+        }, { signal: listeners.signal });
+        on(handle, 'pointermove', (ev) => {
+            y = ev.clientY;
+            if (moved || Math.abs(y - startY) < 4) return;
+            moved = true;
+            list.classList.add('is-reordering');
+            item.classList.add('is-dragging');
+        });
+        on(handle, 'pointerup', () => this.endPlayerDrag(true));
+        on(handle, 'pointercancel', () => this.endPlayerDrag(false));
+        on(handle, 'lostpointercapture', () => this.endPlayerDrag(false));
+        on(document, 'keydown', (ev) => { if (ev.key === 'Escape') this.endPlayerDrag(false); });
+
+        frame = requestAnimationFrame(tick);
+    }
+
     addPlayerToList() {
+        this.endPlayerDrag?.(false);
         const playerCount = this.dom.playerList.querySelectorAll('.player-item').length;
         // No maximum player limit - users can add as many as needed
         const newIndex = playerCount + 1;
@@ -1196,6 +1337,7 @@ class DiceGame {
         }
 
         // Remove the item and reindex
+        this.endPlayerDrag?.(false);
         const scrollTop = this.dom.playerList.scrollTop;
         const previousIds = [];
         this.dom.playerList.innerHTML = '';
@@ -1225,6 +1367,7 @@ class DiceGame {
         });
 
         this.settings.players = newPlayers;
+        this.numberPlayerRows();
 
         this.analytics.updatePlayers(newPlayers, previousIds || Object.keys(newPlayers).map(Number));
 

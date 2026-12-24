@@ -8,7 +8,7 @@
     <title>Random Event Dice Generator</title>
     <link rel="stylesheet" href="style.css?v=8190975773">
     <link rel="stylesheet" href="game-foundation.css?v=4d15b278f9">
-    <link rel="stylesheet" href="lab-style.css?v=b7917cbb49">
+    <link rel="stylesheet" href="lab-style.css?v=952b3080cb">
     <link rel="stylesheet" href="theme.css?v=0ec90ffa0e">
     <link rel="stylesheet" href="dice-display.css?v=f2c838448a">
     <link rel="stylesheet" href="mobile.css?v=e18e0bf966">
@@ -175,6 +175,8 @@
                     <div id="player-list" class="player-list">
                         <!-- Player inputs injected via JS -->
                     </div>
+                    <span id="player-order-hint" hidden>Drag to reorder, or press the up or down arrow key</span>
+                    <span id="player-order-status" class="sr-only" aria-live="polite"></span>
                     <button type="button" id="add-player-btn" class="secondary-btn dashed">+ Add Player</button>
                 </div>
 
@@ -324,7 +326,7 @@
 
     <!-- Audio context for simple beep -->
     <script src="dice-display.js?v=c949ea7deb"></script>
-    <script src="script.js?v=d00260a023"></script>
+    <script src="script.js?v=970b7c2ef6"></script>
     <script src="game-ui.js?v=0c00ce8619"></script>
     <script src="tour.js?v=ffe3a0a89e"></script>
 </body>
