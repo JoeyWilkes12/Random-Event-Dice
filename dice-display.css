@@ -1,13 +1,13 @@
 /* Tangible dice within the existing Game Hub palette. */
-.dice-display-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px; width: 100%; }
-.dice-display-controls > span { font-size: .875rem; font-weight: 600; color: var(--lab-muted); }
-.dice-display-options { display: inline-flex; border: 1px solid var(--border-control); border-radius: 0; padding: 3px; gap: 3px; background: var(--lab-soft); }
-.dice-display-options button { min-height: 44px; padding: 9px 16px; border: 0; border-radius: 0; background: transparent; color: var(--lab-ink); font: 600 .875rem var(--body); cursor: pointer; }
+.dice-display-controls { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.dice-display-controls > span { font-size: .875rem; font-weight: 500; color: var(--lab-muted); }
+.dice-display-options { display: flex; border: 1px solid var(--border-control); border-radius: 0; padding: 3px; gap: 3px; background: var(--lab-soft); }
+.dice-display-options button { flex: 1; min-height: 44px; padding: 9px 16px; border: 0; border-radius: 0; background: transparent; color: var(--lab-ink); font: 600 .875rem var(--body); cursor: pointer; }
 .dice-display-options button[aria-pressed="true"] { background: var(--surface-inverse); color: var(--text-inverse); box-shadow: none; }
 .dice-display-options button:hover { background: var(--lab-control); }
 .dice-display-options button[aria-pressed="true"]:hover { background: var(--action-hover); color: var(--text-inverse); }
 .dice-display-options button:focus-visible { outline: 3px solid var(--lab-plum); outline-offset: 2px; }
-.dice-display-hint { font-size: .8125rem; line-height: 1.5; color: var(--lab-muted); text-align: center; margin: -12px 0 0; max-width: 46ch; }
+.dice-display-hint { font-size: .8125rem; line-height: 1.5; color: var(--lab-muted); margin: 0; }
 .dice-container[data-display="3d"] { --cube-size: 72px; gap: 22px 18px; padding: 24px 0 4px; }
 .die.die-3d { width: 116px; height: 128px; border: 0; border-radius: 0; background: transparent; box-shadow: none; display: flex; flex-direction: column; justify-content: flex-start; perspective: 650px; isolation: auto; color: var(--lab-ink); transition: none; }
 .die-3d::after { content: ''; position: absolute; top: 78px; width: 72px; height: 12px; border-radius: 50%; background: rgb(20 47 54 / .16); filter: blur(7px); pointer-events: none; }

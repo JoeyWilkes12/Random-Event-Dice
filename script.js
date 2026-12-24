@@ -347,12 +347,35 @@ class AnalyticsTracker {
         this.totalRolls = 0;
     }
 
+    // Change the player list without losing results or the turn in progress.
+    // previousIds[i] is the old id of new player i + 1, or null for someone new.
+    updatePlayers(players, previousIds) {
+        const oldStats = this.playerStats;
+        this.players = players;
+        this.playerCount = previousIds.length;
+        this.playerStats = {};
+        previousIds.forEach((oldId, i) => {
+            this.playerStats[i + 1] = oldStats[oldId] || { totalRolls: 0, totalTime: 0, turnCount: 0 };
+        });
+
+        const currentPosition = previousIds.indexOf(this.currentPlayerIndex) + 1;
+        if (currentPosition) {
+            this.currentPlayerIndex = currentPosition;
+        } else {
+            // The current player left: the next player starts a fresh turn.
+            if (this.currentPlayerIndex > this.playerCount) this.currentPlayerIndex = 1;
+            if (this.currentTurnStartTime) this.startTurn();
+        }
+    }
+
     // Update configuration
     updateConfig(players, diceCount, diceSides) {
         this.players = players;
         this.playerCount = Object.keys(players).length;
         this.diceCount = diceCount;
         this.diceSides = diceSides;
+        // A shorter list can leave the turn pointing past the last player
+        if (this.currentPlayerIndex > this.playerCount) this.currentPlayerIndex = 1;
 
         // Reinitialize player stats for new player count
         this.playerStats = {};
@@ -483,6 +506,7 @@ class DiceGame {
             analyticsToggle: document.getElementById('toggle-analytics'),
             showAnalyticsBtn: document.getElementById('show-analytics-btn'),
             currentPlayerName: document.getElementById('current-player-name'),
+            homePlayerName: document.getElementById('home-player-name'),
             currentTurnRolls: document.getElementById('current-turn-rolls'),
             currentTurnTime: document.getElementById('current-turn-time'),
             leaderboard: document.getElementById('leaderboard'),
@@ -715,12 +739,16 @@ class DiceGame {
         }
     }
 
+    updateCurrentPlayerName() {
+        const name = this.analytics.getCurrentPlayerName();
+        this.dom.currentPlayerName.textContent = name;
+        this.dom.homePlayerName.textContent = name;
+    }
+
     // Update analytics UI
     updateAnalyticsUI() {
         // Current turn info
-        if (this.dom.currentPlayerName) {
-            this.dom.currentPlayerName.textContent = this.analytics.getCurrentPlayerName();
-        }
+        this.updateCurrentPlayerName();
         if (this.dom.currentTurnRolls) {
             this.dom.currentTurnRolls.textContent = this.analytics.currentTurnRolls;
         }
@@ -971,6 +999,8 @@ class DiceGame {
         }
 
         // Initial render
+        this.renderPlayerList();
+        this.updateCurrentPlayerName();
         this.renderDice(true);
 
         // Pre-generate samples on app load
@@ -995,6 +1025,7 @@ class DiceGame {
 
         // Live updates logic
         if (key === 'diceCount') {
+            this.refreshDieOptions();
             if (!this.isPlaying) this.renderDice(true);
             this.samplePool.updateConfig(this.settings.diceCount, this.settings.diceSides);
             this.preGenerateSamples();
@@ -1034,7 +1065,6 @@ class DiceGame {
 
     openAdvancedModal() {
         this.dom.advancedModal.classList.remove('hidden');
-        this.renderPlayerList();
         this.renderEventDefinitionsUI();
     }
 
@@ -1071,12 +1101,15 @@ class DiceGame {
         input.value = name;
         input.placeholder = `Player ${index}`;
         input.className = 'player-name-input';
+        input.setAttribute('aria-label', `Player ${index} name`);
+        input.addEventListener('input', () => this.savePlayersFromUI());
         input.style.cssText = 'flex: 1; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--input-bg); color: var(--input-text); font-family: inherit;';
 
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.textContent = '×';
         removeBtn.className = 'remove-player-btn';
+        removeBtn.setAttribute('aria-label', `Remove player ${index}`);
         removeBtn.style.cssText = 'width: 28px; height: 28px; background: transparent; border: 1px solid var(--accent-color); border-radius: 4px; color: var(--accent-color); cursor: pointer; font-size: 1.25rem; line-height: 1;';
         removeBtn.addEventListener('click', () => this.removePlayerFromList(index));
 
@@ -1092,6 +1125,10 @@ class DiceGame {
         const newIndex = playerCount + 1;
         const defaultName = `Player ${newIndex}`;
         this.addPlayerInputToDOM(newIndex, defaultName);
+        this.dom.playerList.scrollTop = this.dom.playerList.scrollHeight;
+
+        const previousIds = Object.keys(this.settings.players).map((_, i) => i + 1);
+        this.savePlayersFromUI([...previousIds, null]);
     }
 
     removePlayerFromList(index) {
@@ -1102,6 +1139,8 @@ class DiceGame {
         }
 
         // Remove the item and reindex
+        const scrollTop = this.dom.playerList.scrollTop;
+        const previousIds = [];
         this.dom.playerList.innerHTML = '';
         let newIndex = 1;
         items.forEach(item => {
@@ -1109,12 +1148,18 @@ class DiceGame {
                 const input = item.querySelector('.player-name-input');
                 const name = input.value || `Player ${newIndex}`;
                 this.addPlayerInputToDOM(newIndex, name);
+                previousIds.push(parseInt(item.dataset.playerIndex));
                 newIndex++;
             }
         });
+        this.dom.playerList.scrollTop = scrollTop;
+        const removeButtons = this.dom.playerList.querySelectorAll('.remove-player-btn');
+        removeButtons[Math.min(index, removeButtons.length) - 1].focus({ preventScroll: true });
+        this.savePlayersFromUI(previousIds);
     }
 
-    savePlayersFromUI() {
+    // Player edits apply as they are made. Without previousIds, only names changed.
+    savePlayersFromUI(previousIds = null) {
         const newPlayers = {};
         const items = this.dom.playerList.querySelectorAll('.player-item');
         items.forEach((item, idx) => {
@@ -1124,20 +1169,14 @@ class DiceGame {
 
         this.settings.players = newPlayers;
 
-        // Update analytics tracker with new players
-        this.analytics.updateConfig(
-            this.settings.players,
-            this.settings.diceCount,
-            this.settings.diceSides
-        );
+        this.analytics.updatePlayers(newPlayers, previousIds || Object.keys(newPlayers).map(Number));
 
-        console.debug(`[Players] Saved ${Object.keys(newPlayers).length} players`);
+        this.updateCurrentPlayerName();
+        // Refresh results only once there are some to show
+        if (this.isPlaying || this.analytics.totalRolls > 0) this.renderLeaderboard();
     }
 
     saveAdvancedSettings() {
-        // Save player configuration first
-        this.savePlayersFromUI();
-
         // Parse UI to update settings.eventDefinitions
         const newDefinitions = [];
         const defEls = this.dom.eventList.querySelectorAll('.event-def');
@@ -1550,7 +1589,9 @@ class DiceGame {
         this.renderDice(true);
         this.preGenerateSamples();
 
-        // Refresh event definitions UI to reflect imported settings
+        // Refresh player and event definitions UI to reflect imported settings
+        this.renderPlayerList();
+        this.updateCurrentPlayerName();
         this.renderEventDefinitionsUI();
     }
 
@@ -1606,6 +1647,16 @@ class DiceGame {
             html += `<option value="${i}">Die ${i + 1}</option>`;
         }
         return html;
+    }
+
+    // Match open event rules to the dice count without touching unsaved edits
+    refreshDieOptions() {
+        this.dom.eventList.querySelectorAll('.die-select').forEach(select => {
+            const selected = select.value;
+            select.innerHTML = this.getDieOptionsHtml();
+            select.value = selected;
+            if (select.selectedIndex === -1) select.selectedIndex = 0;
+        });
     }
 
     createRuleBadgeHtml(rule) {

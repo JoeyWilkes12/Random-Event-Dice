@@ -15,7 +15,10 @@ header h1 { font-family: var(--display, Georgia, serif); font-size: clamp(1.4rem
 body.alert-active { background: var(--game-warning-bg); }
 body.alert-active .app-container { border: 0; box-shadow: none; }
 body.alert-active .game-area { border-color: var(--game-warning-ink); }
-.rolls-counter { font-size: .875rem; text-align: center; color: var(--lab-muted); }
+.turn-status { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
+.current-turn { font-size: 1.125rem; text-align: center; color: var(--lab-muted); overflow-wrap: anywhere; }
+.current-turn strong { color: var(--lab-ink); }
+.rolls-counter { margin: 0; font-size: .875rem; text-align: center; color: var(--lab-muted); }
 .rolls-counter span { font-family: var(--data, ui-monospace, monospace); color: var(--lab-ink); }
 .controls-panel { grid-column: 2; grid-row: 2 / span 4; align-self: start; border: 1px solid var(--lab-line); border-radius: 0; padding: 20px; max-height: none; overflow: visible; background: var(--lab-paper); }
 .controls-header { margin: 0 0 16px; gap: 16px; }
@@ -72,9 +75,14 @@ body.alert-active .game-area { border-color: var(--game-warning-ink); }
 .modal-header h2 { font-family: var(--display, Georgia, serif); font-size: 1.5rem; color: var(--lab-ink); }
 .modal-body { padding: 20px; min-height: 0; }
 .modal-intro, .instruction { line-height: 1.6; color: var(--lab-muted); }
+.advanced-general-section { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.advanced-general-section h3, .advanced-general-section .modal-intro { margin: 0 !important; }
 .modal-body-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 24px; }
-.player-config-section, .event-definitions-section { min-width: 0; max-height: none; overflow: visible; border: 0; padding: 0; }
-.player-list { max-height: none; overflow: visible; }
+.event-definitions-section { min-width: 0; max-height: none; overflow: visible; border: 0; padding: 0; }
+.player-settings h3 { margin: 0; font-size: .875rem; font-weight: 500; color: var(--lab-muted); font-family: var(--body, Inter, system-ui, sans-serif); }
+.player-list { max-height: 268px; overflow-y: auto; padding: 3px; }
+.player-list input { min-height: 44px; }
+.player-settings > .secondary-btn { width: 100%; }
 .player-config-item input, .player-list input { min-width: 0; }
 .player-list button { min-width: 44px; min-height: 44px; }
 .event-def, .logic-item { padding: 12px; background: var(--lab-control); border: 1px solid var(--lab-line); border-radius: 0; margin-bottom: 12px; }
@@ -97,7 +105,7 @@ body.alert-active .game-area { border-color: var(--game-warning-ink); }
  .game-area { grid-column: 1; grid-row: 2; min-height: 260px; padding: 24px 16px; }
  .controls-panel { grid-column: 1; grid-row: 3; padding: 16px; }
  .settings-content { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
- .settings-content > .secondary-btn { grid-column: 1/-1; }
+ .settings-content > .secondary-btn, .dice-display-group, .player-settings { grid-column: 1/-1; }
  .primary-btn, .secondary-btn { width: auto; }
  .analytics-toggle-btn { grid-row: 4; }
  .analytics-panel { grid-row: 5; width: 100% !important; max-width: 100%; }
