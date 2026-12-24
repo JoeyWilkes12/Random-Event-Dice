@@ -411,7 +411,7 @@ class DiceGame {
             diceCount: 2,
             diceSides: 6,
             duration: 60, // minutes
-            volume: 0, // 0-100
+            volume: 100, // 0-100
             soundEnabled: true,
             seed: null, // null = random, number = deterministic
             eventDefinitions: this.getDefaultEventDefinitions(),
@@ -915,7 +915,7 @@ class DiceGame {
         this.dom.inputs.duration.addEventListener('change', (e) => this.updateSettings('duration', e.target.value));
         this.dom.inputs.volume.addEventListener('input', (e) => {
             this.updateSettings('volume', e.target.value);
-            this.dom.inputs.volume.previousElementSibling.textContent = `Alert Volume (${e.target.value}%)`;
+            this.dom.inputs.volume.nextElementSibling.textContent = `Alert Volume (${e.target.value}%)`;
         });
         this.dom.inputs.sound.addEventListener('change', (e) => this.updateSettings('soundEnabled', e.target.checked));
 
@@ -1481,6 +1481,7 @@ class DiceGame {
             if (s.volume !== undefined) {
                 this.settings.volume = s.volume;
                 this.dom.inputs.volume.value = s.volume;
+                this.dom.inputs.volume.nextElementSibling.textContent = `Alert Volume (${s.volume}%)`;
             }
             if (s.soundEnabled !== undefined) {
                 this.settings.soundEnabled = s.soundEnabled;
