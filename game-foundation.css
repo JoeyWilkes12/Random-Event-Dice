@@ -1,0 +1,56 @@
+/* Library design foundations shared by every game route. */
+:root {
+    --lab-ground: var(--surface-page, #f6f1e8);
+    --lab-paper: var(--surface-raised, #fffdf8);
+    --lab-ink: var(--text-primary, #071b33);
+    --lab-muted: var(--text-secondary, #3f4e5c);
+    --lab-teal: var(--text-accent, #1c795e);
+    --lab-teal-dark: var(--text-accent, #1c795e);
+    --lab-line: var(--border-subtle, rgb(7 27 51 / .16));
+    --lab-clay: var(--focus-ring, #bd3b2b);
+    --lab-plum: var(--focus-ring, #ff6954);
+    --lab-soft: var(--surface-soft, #eee8dc);
+    --lab-control: var(--surface-raised, #fffdf8);
+    --lab-action: var(--action-bg, #1c795e);
+    --lab-action-hover: var(--action-hover, #145b46);
+    --game-warning-bg: color-mix(in srgb, var(--coral, #ff6954) 14%, var(--surface-raised, #fffdf8));
+    --game-warning-ink: var(--text-primary, #071b33);
+    --game-warning-line: var(--coral, #ff6954);
+}
+/* Page theme is independent from the optional palettes on game tiles. */
+html[data-theme] body { background: var(--lab-ground); color: var(--lab-ink); transition: none; }
+html[data-theme] .game-container > .appearance-bar,
+html[data-theme] .app-container > .appearance-bar { grid-column: 1 / -1; width: 100%; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: var(--body, Inter, system-ui, sans-serif); color: var(--lab-ink); background: var(--lab-ground); }
+h1, h2, h3, h4 { font-family: var(--display, Georgia, serif); font-weight: 400; line-height: 1.08; text-wrap: balance; }
+button, input, select { font: inherit; }
+button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button, select, input:not([type="checkbox"]):not([type="range"]), summary { min-height: 44px; }
+input[type="range"] { min-height: 44px; accent-color: var(--lab-teal); }
+input[type="checkbox"] { accent-color: var(--lab-teal); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--focus-ring, #ff6954); outline-offset: 3px; }
+button svg, a svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.lab-home, .lab-icon { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 10px; border: 1px solid var(--border-control, var(--lab-line)); border-radius: 50%; background: var(--lab-paper); color: var(--lab-ink); text-decoration: none; box-shadow: none; transform: none; }
+.lab-home:has(span) { border-radius: 0; }
+.lab-home:hover, .lab-icon:hover { background: var(--lab-soft); transform: none; }
+.lab-home span { font-size: .875rem; font-weight: 700; }
+.lab-intro { margin: 12px 0 0; line-height: 1.7; color: var(--lab-muted); font-size: .9375rem; }
+.lab-instructions { color: var(--lab-muted); line-height: 1.7; margin: 16px 0 0; font-size: .875rem; }
+.lab-instructions strong { color: var(--lab-ink); font-weight: 700; }
+.lab-back-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--lab-teal-dark); text-decoration-thickness: 1.5px; text-underline-offset: 4px; font-weight: 700; }
+.hidden { display: none !important; }
+.modal, .overlay { padding: 16px; background: var(--overlay, rgb(7 27 51 / .6)); }
+.modal-content, .overlay-content { max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; border: 1px solid var(--lab-line); box-shadow: 0 16px 48px rgb(7 27 51 / .16); }
+/* Navigation uses the Library's inverse masthead; the play area stays quiet. */
+.game-container > header .lab-home, .app-container > header .lab-home,
+.game-container > header .lab-icon, .app-container > header .lab-icon { color: var(--text-inverse, #fffdf8); background: transparent; border-color: rgb(255 253 248 / .35); }
+.game-container > header .lab-home:hover, .app-container > header .lab-home:hover,
+.game-container > header .lab-icon:hover, .app-container > header .lab-icon:hover { color: #071b33; background: var(--mint, #aee7ce); border-color: var(--mint, #aee7ce); }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
