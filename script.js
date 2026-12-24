@@ -1548,7 +1548,8 @@ class DiceGame {
         }
 
         // Apply players configuration
-        if (config.players && typeof config.players === 'object') {
+        // An empty list keeps the players already set up
+        if (config.players && typeof config.players === 'object' && Object.keys(config.players).length > 0) {
             this.settings.players = { ...config.players };
         }
 
