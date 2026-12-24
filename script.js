@@ -1057,6 +1057,7 @@ class DiceGame {
     }
 
     toggleSettings() {
+        this.endPlayerDrag?.(false);
         this.dom.settingsContent.classList.toggle('collapsed');
         const isOpen = !this.dom.settingsContent.classList.contains('collapsed');
         this.dom.settingsToggle.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
