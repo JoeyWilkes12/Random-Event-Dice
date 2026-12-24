@@ -207,7 +207,7 @@
     // Checking each frame covers resizing, rotation, scrolling, toolbars, late fonts and
     // layout changes in a running game, without a listener for each
     function follow() {
-        frame = requestAnimationFrame(follow);
+        frame = requestAnimationFrame(safeFollow);
         syncWithGame();
         const area = getArea(), target = getTarget();
         if (layoutKey(area) !== last.layout) {
@@ -229,6 +229,15 @@
             else paint();
         }
     }
+
+    // The page is locked behind the tour, so any error must close it and unlock the page
+    const orClose = action => () => {
+        try { action(); } catch (error) {
+            console.warn('[Tour] Closed after an error', error);
+            close();
+        }
+    };
+    const safeFollow = orClose(follow);
 
     // A test alert in a running game would sound like a real turn change
     function syncWithGame() {
@@ -264,11 +273,11 @@
         root.classList.add('tour-open');
         modal.classList.remove('hidden');
         // After game-ui.js has noted where focus came from
-        queueMicrotask(() => {
+        queueMicrotask(orClose(() => {
             app.inert = true;
             show(0);
-            frame = requestAnimationFrame(follow);
-        });
+            frame = requestAnimationFrame(safeFollow);
+        }));
     }
 
     function close() {
@@ -287,8 +296,8 @@
 
     openButton.addEventListener('click', open);
     skip.addEventListener('click', close);
-    back.addEventListener('click', () => show(current - 1));
-    next.addEventListener('click', () => current === steps.length - 1 ? close() : show(current + 1));
+    back.addEventListener('click', orClose(() => show(current - 1)));
+    next.addEventListener('click', orClose(() => current === steps.length - 1 ? close() : show(current + 1)));
     test.addEventListener('click', () => {
         game.testAlert();
         const { soundEnabled, volume } = game.settings;

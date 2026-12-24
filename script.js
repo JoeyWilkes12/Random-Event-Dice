@@ -408,6 +408,7 @@ class DiceGame {
         this.resetRollDelay = 0;
         this.audioCtx = null;
         this.pendingBeep = null;
+        this.beep = null;
         this.canVibrate = typeof navigator.vibrate === 'function';
         this.wakeLock = null;
         this.wakeLockQueue = Promise.resolve();
@@ -609,6 +610,8 @@ class DiceGame {
     // Nothing from the last event should buzz or beep once play has halted
     cancelAlert() {
         this.pendingBeep = null;
+        this.beep?.stop();
+        this.beep = null;
         if (this.canVibrate) navigator.vibrate(0);
     }
 
@@ -631,6 +634,7 @@ class DiceGame {
 
     // With the controls pinned on phones, a game can start while Settings fills the screen
     showDice() {
+        if (getComputedStyle(this.dom.startBtn.parentElement).position !== 'fixed') return;
         const area = this.dom.diceContainer.parentElement;
         if (area.getBoundingClientRect().top < 0) area.scrollIntoView();
     }
@@ -1912,6 +1916,7 @@ class DiceGame {
             return;
         }
 
+        this.cancelAlert();
         this.unlockAudio();
 
         // Validate settings before starting
@@ -2007,6 +2012,7 @@ class DiceGame {
     }
 
     resumeGame() {
+        this.cancelAlert(); // A test alert must not carry into play
         this.unlockAudio();
         this.isPaused = false;
         this.dom.startBtn.textContent = 'Pause Game';
@@ -2285,11 +2291,11 @@ class DiceGame {
         const diceEls = document.querySelectorAll('.die');
         diceEls.forEach(el => el.classList.add('match'));
 
-        if (this.settings.soundEnabled) {
-            this.playBeep();
+        // Switching to 2D can settle a roll while paused: show it, but stay quiet
+        if (!this.isPaused) {
+            if (this.settings.soundEnabled) this.playBeep();
+            this.vibrateAlert();
         }
-        // Switching to 2D can settle a roll while paused
-        if (!this.isPaused) this.vibrateAlert();
 
         // Reset rolls counter on event
         this.rollsSinceLastEvent = 0;
@@ -2365,7 +2371,7 @@ class DiceGame {
             return;
         }
 
-        const oscillator = this.audioCtx.createOscillator();
+        const oscillator = this.beep = this.audioCtx.createOscillator();
         const gainNode = this.audioCtx.createGain();
 
         oscillator.connect(gainNode);
