@@ -4,13 +4,14 @@
 <head>
     <script src="theme.js?v=b025f2ef5d"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Random Event Dice Generator</title>
     <link rel="stylesheet" href="style.css?v=8190975773">
     <link rel="stylesheet" href="game-foundation.css?v=4d15b278f9">
     <link rel="stylesheet" href="lab-style.css?v=952b3080cb">
     <link rel="stylesheet" href="theme.css?v=0ec90ffa0e">
     <link rel="stylesheet" href="dice-display.css?v=f2c838448a">
+    <link rel="stylesheet" href="mobile.css?v=ffe78aef54">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -30,6 +31,8 @@
                 </button>
             </div>
         </header>
+
+        <button type="button" id="tour-btn" class="secondary-btn">How to play</button>
 
         <main class="game-area">
             <div class="dice-container" id="dice-container">
@@ -134,12 +137,18 @@
                     <input type="number" id="reset-duration-input" value="1.0" step="0.1" min="0.1">
                 </div>
 
-                <div class="control-group checkbox-group">
+                <div class="control-group checkbox-group sound-setting">
                     <input type="checkbox" id="sound-toggle" checked>
                     <label for="sound-toggle">Enable Sound Alert</label>
                 </div>
 
-                <div class="control-group">
+                <div class="control-group checkbox-group sound-setting vibration-only">
+                    <input type="checkbox" id="vibration-toggle" aria-describedby="vibration-hint" checked>
+                    <label for="vibration-toggle">Enable Vibration</label>
+                </div>
+                <p class="dice-display-hint vibration-hint sound-setting vibration-only" id="vibration-hint">Vibration works on most Android phones. Some browsers ignore it.</p>
+
+                <div class="control-group sound-setting">
                     <label for="volume-input">Volume</label>
                     <input type="range" id="volume-input" min="0" max="100" value="100">
                     <span style="font-size: 0.8em; color: var(--secondary-color);">Alert Volume (100%)</span>
@@ -263,10 +272,63 @@
         </div>
     </div>
 
+    <!-- Tour: opens on a first visit and from "How to play". Each step points at data-target. -->
+    <div id="tour-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play" tabindex="-1">
+        <div class="tour-spotlight" id="tour-spotlight" aria-hidden="true"></div>
+        <div class="modal-content tour-content">
+            <div class="tour-top">
+                <span id="tour-progress">Step 1 of 6</span>
+                <button type="button" id="tour-skip" class="secondary-btn close-modal">Skip tour</button>
+            </div>
+            <div class="tour-body">
+                <p id="tour-running" hidden>Your game is still running.<span id="tour-pause-first"> Pause it first to test the alert.</span></p>
+                <section class="tour-step" data-target=".sound-setting" data-in-settings>
+                    <h2 tabindex="-1">Turn your sound on</h2>
+                    <p>A beep tells everyone when an event ends the turn.</p>
+                    <ul>
+                        <li>On iPhone, turn off silent mode. Use the switch or Action button on the side.</li>
+                        <li>On any phone, turn up the media volume.</li>
+                    </ul>
+                    <p>This page can't tell if your phone is on silent, so try it now.</p>
+                    <p id="tour-test-result" role="status"></p>
+                </section>
+                <section class="tour-step" data-target=".action-buttons" hidden>
+                    <h2 tabindex="-1">Start and pause</h2>
+                    <p>Tap Start Game and put the phone on the table. The dice roll on their own.</p>
+                    <p>Tap Pause Game to take a break. Stop ends the game.</p>
+                    <p>The screen stays on during a game if your browser allows it.</p>
+                </section>
+                <section class="tour-step" data-target="#dice-container, #home-current-turn" hidden>
+                    <h2 tabindex="-1">Players and turns</h2>
+                    <p>The current player's name is with the dice. When a roll matches an event, their turn ends and the next player is up.</p>
+                    <p>To change names, use the player list in Settings.</p>
+                </section>
+                <section class="tour-step" data-target=".controls-header" data-in-settings hidden>
+                    <h2 tabindex="-1">Make it yours</h2>
+                    <p>Tap the gear to open or close Settings. Change roll speed, sound<span class="vibration-only">, vibration</span> and game length there.</p>
+                </section>
+                <section class="tour-step" data-target=".player-settings" data-in-settings hidden>
+                    <h2 tabindex="-1">Name your players</h2>
+                    <p>Tap a name to change it. Drag the handles to change the turn order.</p>
+                </section>
+                <section class="tour-step" data-target="#advanced-settings-btn" data-in-settings hidden>
+                    <h2 tabindex="-1">Choose your events</h2>
+                    <p>Doubles are the events to start with. Open Advanced Settings to change which rolls count.</p>
+                </section>
+            </div>
+            <div class="tour-actions">
+                <button type="button" id="tour-test" class="secondary-btn" aria-describedby="tour-running">Test alert</button>
+                <button type="button" id="tour-back" class="secondary-btn" hidden>Back</button>
+                <button type="button" id="tour-next" class="primary-btn">Next</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Audio context for simple beep -->
     <script src="dice-display.js?v=c949ea7deb"></script>
-    <script src="script.js?v=038b0dfbad"></script>
-    <script src="game-ui.js?v=83f679d902"></script>
+    <script src="script.js?v=57ceb327f1"></script>
+    <script src="game-ui.js?v=e13910549e"></script>
+    <script src="tour.js?v=fa690cce97"></script>
 </body>
 
 </html>
