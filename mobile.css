@@ -84,7 +84,7 @@ button, a, input, select, summary, label { touch-action: manipulation; }
 .tour-content ul { padding-left: 1.25rem; }
 .tour-content li + li { margin-top: 6px; }
 .tour-content #tour-running { margin-top: 8px; padding: 8px 12px; background: var(--lab-soft); }
-.tour-content #tour-test-result { flex: none; margin: 8px 20px 0; font-size: .875rem; color: var(--lab-muted); }
+.tour-content #tour-test-result { margin-top: 8px; font-size: .875rem; color: var(--lab-muted); }
 .tour-content #tour-test-result:empty { margin: 0; }
 .tour-actions { margin-top: 14px; }
 #tour-next { flex: 1; }
