@@ -374,6 +374,8 @@ class AnalyticsTracker {
         this.playerCount = Object.keys(players).length;
         this.diceCount = diceCount;
         this.diceSides = diceSides;
+        // A shorter list can leave the turn pointing past the last player
+        if (this.currentPlayerIndex > this.playerCount) this.currentPlayerIndex = 1;
 
         // Reinitialize player stats for new player count
         this.playerStats = {};
@@ -1023,6 +1025,7 @@ class DiceGame {
 
         // Live updates logic
         if (key === 'diceCount') {
+            this.refreshDieOptions();
             if (!this.isPlaying) this.renderDice(true);
             this.samplePool.updateConfig(this.settings.diceCount, this.settings.diceSides);
             this.preGenerateSamples();
@@ -1168,9 +1171,9 @@ class DiceGame {
 
         this.analytics.updatePlayers(newPlayers, previousIds || Object.keys(newPlayers).map(Number));
 
+        this.updateCurrentPlayerName();
         // Refresh results only once there are some to show
-        if (this.isPlaying || this.analytics.totalRolls > 0) this.updateAnalyticsUI();
-        else this.updateCurrentPlayerName();
+        if (this.isPlaying || this.analytics.totalRolls > 0) this.renderLeaderboard();
     }
 
     saveAdvancedSettings() {
@@ -1644,6 +1647,16 @@ class DiceGame {
             html += `<option value="${i}">Die ${i + 1}</option>`;
         }
         return html;
+    }
+
+    // Match open event rules to the dice count without touching unsaved edits
+    refreshDieOptions() {
+        this.dom.eventList.querySelectorAll('.die-select').forEach(select => {
+            const selected = select.value;
+            select.innerHTML = this.getDieOptionsHtml();
+            select.value = selected;
+            if (select.selectedIndex === -1) select.selectedIndex = 0;
+        });
     }
 
     createRuleBadgeHtml(rule) {
