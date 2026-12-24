@@ -408,7 +408,7 @@ class DiceGame {
         this.resetRollDelay = 0;
         this.audioCtx = null;
         this.pendingBeep = null;
-        this.beep = null;
+        this.beeps = new Set(); // Sounding now. Fast rolls can overlap them.
         this.canVibrate = typeof navigator.vibrate === 'function';
         this.wakeLock = null;
         this.wakeLockQueue = Promise.resolve();
@@ -610,8 +610,8 @@ class DiceGame {
     // Nothing from the last event should buzz or beep once play has halted
     cancelAlert() {
         this.pendingBeep = null;
-        this.beep?.stop();
-        this.beep = null;
+        this.beeps.forEach(beep => beep.stop());
+        this.beeps.clear();
         if (this.canVibrate) navigator.vibrate(0);
     }
 
@@ -2071,6 +2071,7 @@ class DiceGame {
     }
 
     extendGame() {
+        this.cancelAlert();
         this.unlockAudio();
         // Add 10 minutes
         this.timeLeft = 10 * 60;
@@ -2371,7 +2372,7 @@ class DiceGame {
             return;
         }
 
-        const oscillator = this.beep = this.audioCtx.createOscillator();
+        const oscillator = this.audioCtx.createOscillator();
         const gainNode = this.audioCtx.createGain();
 
         oscillator.connect(gainNode);
@@ -2387,6 +2388,8 @@ class DiceGame {
         gainNode.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.5);
 
         oscillator.start();
+        this.beeps.add(oscillator);
+        oscillator.onended = () => this.beeps.delete(oscillator);
         oscillator.stop(this.audioCtx.currentTime + 0.5);
     }
 

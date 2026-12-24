@@ -298,14 +298,14 @@
     skip.addEventListener('click', close);
     back.addEventListener('click', orClose(() => show(current - 1)));
     next.addEventListener('click', orClose(() => current === steps.length - 1 ? close() : show(current + 1)));
-    test.addEventListener('click', () => {
+    test.addEventListener('click', orClose(() => {
         game.testAlert();
         const { soundEnabled, volume } = game.settings;
         testResult.textContent = !soundEnabled ? 'Sound is off in Settings, so there is no beep.'
             : volume === 0 ? 'Alert volume is 0% in Settings, so there is no beep.'
             : 'No beep? Check silent mode and volume, then test again.';
         body.scrollTop = body.scrollHeight;
-    });
+    }));
 
     window.addEventListener('DOMContentLoaded', () => {
         let seen = false;
