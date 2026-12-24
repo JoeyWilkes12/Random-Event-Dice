@@ -32,22 +32,17 @@
         </header>
 
         <main class="game-area">
-            <div class="dice-display-controls">
-                <span id="dice-display-label">Dice display</span>
-                <div class="dice-display-options" role="group" aria-labelledby="dice-display-label">
-                    <button type="button" data-dice-display="3d" aria-pressed="true">3D rolling</button>
-                    <button type="button" data-dice-display="2d" aria-pressed="false">2D fast</button>
-                </div>
-            </div>
-            <p class="dice-display-hint" id="dice-display-hint">3D settles with each roll. Choose 2D for instant results.</p>
             <div class="dice-container" id="dice-container">
                 <!-- Dice will be injected here via JS -->
                 <div class="die placeholder">?</div>
                 <div class="die placeholder">?</div>
             </div>
             <div id="alert-message" class="alert-message hidden" aria-live="polite">EVENT TRIGGERED!</div>
-            <div class="rolls-counter" id="rolls-counter-container">
-                Rolls since last event: <span id="rolls-count">0</span>
+            <div class="turn-status">
+                <div class="current-turn" id="home-current-turn">Current turn: <strong id="home-player-name"></strong></div>
+                <div class="rolls-counter" id="rolls-counter-container">
+                    Rolls since last event: <span id="rolls-count">0</span>
+                </div>
             </div>
             <button id="extend-btn" class="primary-btn extend-btn hidden">+10 Minutes</button>
         </main>
@@ -135,18 +130,8 @@
                 </div>
 
                 <div class="control-group">
-                    <label for="dice-count-input">Number of Dice</label>
-                    <input type="number" id="dice-count-input" value="2" min="1" max="10">
-                </div>
-
-                <div class="control-group">
-                    <label for="dice-sides-input">Sides per Die</label>
-                    <input type="number" id="dice-sides-input" value="6" min="2" max="100">
-                </div>
-
-                <div class="control-group">
-                    <label for="duration-input">Duration (minutes)</label>
-                    <input type="number" id="duration-input" value="60" min="1">
+                    <label for="reset-duration-input">Reset Duration (sec)</label>
+                    <input type="number" id="reset-duration-input" value="1.0" step="0.1" min="0.1">
                 </div>
 
                 <div class="control-group checkbox-group">
@@ -161,30 +146,31 @@
                 </div>
 
                 <div class="control-group">
-                    <label for="reset-duration-input">Reset Duration (sec)</label>
-                    <input type="number" id="reset-duration-input" value="1.0" step="0.1" min="0.1">
+                    <label for="duration-input">Duration (minutes)</label>
+                    <input type="number" id="duration-input" value="60" min="1">
                 </div>
 
-                <div class="control-group">
-                    <label for="panel-width-input">Analytics width (desktop)</label>
-                    <input type="range" id="panel-width-input" min="280" max="600" value="320">
-                    <span id="panel-width-display" style="font-size: 0.8em; color: var(--secondary-color);">320px</span>
+                <div class="control-group dice-display-group">
+                    <div class="dice-display-controls">
+                        <span id="dice-display-label">Dice display</span>
+                        <div class="dice-display-options" role="group" aria-labelledby="dice-display-label">
+                            <button type="button" data-dice-display="3d" aria-pressed="true">3D rolling</button>
+                            <button type="button" data-dice-display="2d" aria-pressed="false">2D fast</button>
+                        </div>
+                    </div>
+                    <p class="dice-display-hint" id="dice-display-hint">3D settles with each roll. Choose 2D for instant results.</p>
                 </div>
 
-                <div class="control-group">
-                    <label for="seed-select">Random Seed (Testing)</label>
-                    <select id="seed-select">
-                        <option value="">None (Random)</option>
-                        <option value="12345">12345</option>
-                        <option value="42">42</option>
-                        <option value="777">777</option>
-                        <option value="99999">99999</option>
-                        <option value="1">1</option>
-                    </select>
+                <div class="control-group player-settings" role="group" aria-labelledby="player-settings-label">
+                    <h3 id="player-settings-label">Player configuration</h3>
+                    <div id="player-list" class="player-list">
+                        <!-- Player inputs injected via JS -->
+                    </div>
+                    <button type="button" id="add-player-btn" class="secondary-btn dashed">+ Add Player</button>
                 </div>
 
                 <button id="advanced-settings-btn" class="secondary-btn"
-                    style="width: 100%; margin-top: 0.5rem;">Advanced Event Settings</button>
+                    style="width: 100%; margin-top: 0.5rem;">Advanced Settings</button>
             </div>
 
             <div class="action-buttons">
@@ -208,29 +194,51 @@
     </div>
 
     <!-- Advanced Settings Modal -->
-    <div id="advanced-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Advanced event logic" tabindex="-1">
+    <div id="advanced-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Advanced settings" tabindex="-1">
         <div class="modal-content">
             <div class="modal-header">
-                <h2>Advanced Event Logic</h2>
-                <button id="close-modal" class="icon-button" aria-label="Close event settings">&times;</button>
+                <h2>Advanced Settings</h2>
+                <button id="close-modal" class="icon-button" aria-label="Close advanced settings">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="modal-body-columns">
-                    <!-- Player Configuration Section (Left Panel) -->
-                    <div class="player-config-section">
-                        <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--secondary-color);">Player configuration</h3>
-                        <div id="player-list" class="player-list">
-                            <!-- Player inputs injected via JS -->
+                    <!-- Dice and testing settings (left) -->
+                    <div class="advanced-general-section">
+                        <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--secondary-color);">Dice and testing</h3>
+                        <p class="modal-intro">These apply right away. Dice and seed are locked during a game.</p>
+                        <div class="control-group">
+                            <label for="dice-count-input">Number of Dice</label>
+                            <input type="number" id="dice-count-input" value="2" min="1" max="10">
                         </div>
-                        <button id="add-player-btn" class="secondary-btn dashed"
-                            style="width: 100%; margin-top: 0.5rem;">+
-                            Add Player</button>
+
+                        <div class="control-group">
+                            <label for="dice-sides-input">Sides per Die</label>
+                            <input type="number" id="dice-sides-input" value="6" min="2" max="100">
+                        </div>
+
+                        <div class="control-group">
+                            <label for="seed-select">Random Seed (Testing)</label>
+                            <select id="seed-select">
+                                <option value="">None (Random)</option>
+                                <option value="12345">12345</option>
+                                <option value="42">42</option>
+                                <option value="777">777</option>
+                                <option value="99999">99999</option>
+                                <option value="1">1</option>
+                            </select>
+                        </div>
+
+                        <div class="control-group">
+                            <label for="panel-width-input">Analytics width (desktop)</label>
+                            <input type="range" id="panel-width-input" min="280" max="600" value="320">
+                            <span id="panel-width-display" style="font-size: 0.8em; color: var(--secondary-color);">320px</span>
+                        </div>
                     </div>
 
                     <!-- Event Definitions Section (Right Panel) -->
                     <div class="event-definitions-section">
                         <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--secondary-color);">Event logic</h3>
-                        <p class="modal-intro">Alerts trigger if <strong>ANY</strong> enabled Event Definition is met.
+                        <p class="modal-intro">Alerts trigger if <strong>ANY</strong> enabled Event Definition is met. Press Save to keep event changes.
                         </p>
                         <div id="event-definitions-list">
                             <!-- Event Definitions injected via JS -->
