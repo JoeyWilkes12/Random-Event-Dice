@@ -85,6 +85,13 @@ body.alert-active .game-area { border-color: var(--game-warning-ink); }
 .player-settings > .secondary-btn { width: 100%; }
 .player-config-item input, .player-list input { min-width: 0; }
 .player-list button { min-width: 44px; min-height: 44px; }
+.player-drag-handle { display: inline-flex; flex: none; align-items: center; justify-content: center; margin-right: -.5rem; padding: 0; border: 0; background: transparent; color: var(--lab-muted); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.player-drag-handle:hover { background: var(--lab-soft); color: var(--lab-ink); }
+.player-drag-handle:focus-visible { outline-offset: -3px; }
+.player-list.is-reordering .player-item { transition: transform .15s; }
+.player-list .player-item.is-dragging { position: relative; z-index: 1; background: var(--lab-soft); outline: 2px solid var(--lab-teal); box-shadow: var(--shadow-md); transition: none; }
+.player-item.is-dragging .player-drag-handle { color: var(--lab-ink); cursor: grabbing; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .event-def, .logic-item { padding: 12px; background: var(--lab-control); border: 1px solid var(--lab-line); border-radius: 0; margin-bottom: 12px; }
 .event-def-header, .logic-header { flex-wrap: wrap; gap: 8px; color: var(--lab-muted); font-size: .8125rem; }
 .remove-event-btn, .logic-remove { display: inline-flex; align-items: center; min-height: 44px; color: var(--game-warning-ink); }
