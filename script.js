@@ -583,10 +583,12 @@ class DiceGame {
     }
 
     initPhoneSupport() {
+        // Safari on iPhone has no vibration, so nothing on the page offers it there.
+        // The saved choice still imports and exports.
         if (!this.canVibrate) {
-            document.getElementById('vibration-hint').textContent = "Not available: this browser can't vibrate your phone.";
+            document.querySelectorAll('.vibration-only').forEach(el => el.classList.add('hidden'));
         }
-        this.showVibrationSetting();
+        this.dom.inputs.vibration.checked = this.settings.vibrationEnabled;
         this.dom.inputs.vibration.addEventListener('change', (e) => this.updateSettings('vibrationEnabled', e.target.checked));
 
         // Calls, Siri and app switching can stop the audio. Bring it back on return,
@@ -596,12 +598,6 @@ class DiceGame {
             this.syncWakeLock();
         });
         document.addEventListener('click', () => this.resumeAudio());
-    }
-
-    // An unsupported browser keeps the saved choice for export but never shows it as on
-    showVibrationSetting() {
-        this.dom.inputs.vibration.checked = this.canVibrate && this.settings.vibrationEnabled;
-        if (!this.canVibrate) this.dom.inputs.vibration.disabled = true;
     }
 
     vibrateAlert() {
@@ -1590,7 +1586,7 @@ class DiceGame {
             }
             if (s.vibrationEnabled !== undefined) {
                 this.settings.vibrationEnabled = s.vibrationEnabled;
-                this.showVibrationSetting();
+                this.dom.inputs.vibration.checked = s.vibrationEnabled;
             }
             if (s.seed !== undefined) {
                 this.settings.seed = s.seed;
@@ -2036,7 +2032,6 @@ class DiceGame {
 
     setInputsDisabled(disabled) {
         Object.values(this.dom.inputs).forEach(input => { input.disabled = disabled; });
-        if (!this.canVibrate) this.dom.inputs.vibration.disabled = true;
     }
 
     renderDice(placeholder = false) {

@@ -18,7 +18,6 @@ button, a, input, select, summary, label { touch-action: manipulation; }
 .checkbox-group label::after { content: ''; position: absolute; inset: 0; }
 .checkbox-group input { position: relative; z-index: 1; }
 .checkbox-group:has(input:disabled), .checkbox-group:has(input:disabled) * { cursor: not-allowed; }
-#vibration-toggle:disabled + label { opacity: .7; }
 
 /* Shares the row with the theme control */
 #tour-btn { grid-column: 1; grid-row: 2; justify-self: start; align-self: center; }
@@ -40,7 +39,7 @@ button, a, input, select, summary, label { touch-action: manipulation; }
     .settings-content { margin-bottom: 0; }
     .settings-content.collapsed + .action-buttons { margin: 0; }
     .controls-header:has(+ .settings-content.collapsed) { margin-bottom: 0; }
-    .vibration-hint { grid-column: 1 / -1; }
+    .vibration-hint, .vibration-hint:not(.hidden) + .sound-setting { grid-column: 1 / -1; }
     .checkbox-group { padding-top: 0; }
     .app-container > header { padding-block: 12px; }
     .app-container > .appearance-bar { margin: 0; }
@@ -70,16 +69,23 @@ button, a, input, select, summary, label { touch-action: manipulation; }
 /* Keep the timer beside the title so the turn stays above the bar */
 @media (max-width: 359px) { .app-container > header h1 { flex-basis: 0; font-size: 1.2rem; } }
 
-.tour-content { display: block; width: min(440px, 100%); padding: 20px; }
-.tour-top, .tour-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* The tour: the spotlight's shadow dims the page around what the step describes.
+   tour.js sets the size and position of both. */
+.tour-open { scroll-behavior: auto; overflow-anchor: none; }
+#tour-modal, #tour-modal * { transition: none; }
+#tour-modal { display: block; overflow: hidden; background: transparent; touch-action: pinch-zoom; }
+.tour-spotlight { position: absolute; border: 3px solid var(--coral); box-shadow: 0 0 0 200vmax var(--overlay); pointer-events: none; }
+.tour-content { position: absolute; padding: 20px 0; overflow-y: auto; }
+.tour-top, .tour-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 20px; }
 .tour-top { color: var(--lab-muted); font-size: .875rem; }
-.tour-content h2 { margin: 16px 0 0; font-size: 1.5rem; outline: none; }
+.tour-body { min-height: 64px; padding: 4px 20px 6px; overflow-y: auto; overscroll-behavior: contain; }
+.tour-content h2 { margin: 12px 0 0; font-size: 1.5rem; outline: none; }
 .tour-content p, .tour-content ul { margin: 12px 0 0; line-height: 1.55; }
 .tour-content ul { padding-left: 1.25rem; }
 .tour-content li + li { margin-top: 6px; }
-#tour-running { padding: 8px 12px; background: var(--lab-soft); }
-#tour-test { width: 100%; margin-top: 16px; }
-#tour-test-result { min-height: 1.55em; font-size: .875rem; color: var(--lab-muted); }
-.tour-actions { margin-top: 20px; }
+.tour-content #tour-running { margin-top: 8px; padding: 8px 12px; background: var(--lab-soft); }
+.tour-content #tour-test-result { flex: none; margin: 8px 20px 0; font-size: .875rem; color: var(--lab-muted); }
+.tour-content #tour-test-result:empty { margin: 0; }
+.tour-actions { margin-top: 14px; }
 #tour-next { flex: 1; }
 .tour-content [hidden] { display: none; }

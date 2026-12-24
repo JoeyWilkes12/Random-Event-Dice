@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="lab-style.css?v=b7917cbb49">
     <link rel="stylesheet" href="theme.css?v=0ec90ffa0e">
     <link rel="stylesheet" href="dice-display.css?v=f2c838448a">
-    <link rel="stylesheet" href="mobile.css?v=272673b864">
+    <link rel="stylesheet" href="mobile.css?v=f48b943b8e">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -137,18 +137,18 @@
                     <input type="number" id="reset-duration-input" value="1.0" step="0.1" min="0.1">
                 </div>
 
-                <div class="control-group checkbox-group">
+                <div class="control-group checkbox-group sound-setting">
                     <input type="checkbox" id="sound-toggle" checked>
                     <label for="sound-toggle">Enable Sound Alert</label>
                 </div>
 
-                <div class="control-group checkbox-group">
+                <div class="control-group checkbox-group sound-setting vibration-only">
                     <input type="checkbox" id="vibration-toggle" aria-describedby="vibration-hint" checked>
                     <label for="vibration-toggle">Enable Vibration</label>
                 </div>
-                <p class="dice-display-hint vibration-hint" id="vibration-hint">Vibration works on most Android phones. Some browsers ignore it.</p>
+                <p class="dice-display-hint vibration-hint sound-setting vibration-only" id="vibration-hint">Vibration works on most Android phones. Some browsers ignore it.</p>
 
-                <div class="control-group">
+                <div class="control-group sound-setting">
                     <label for="volume-input">Volume</label>
                     <input type="range" id="volume-input" min="0" max="100" value="100">
                     <span style="font-size: 0.8em; color: var(--secondary-color);">Alert Volume (100%)</span>
@@ -270,42 +270,52 @@
         </div>
     </div>
 
-    <!-- Tour: opens on a first visit and from "How to play" -->
+    <!-- Tour: opens on a first visit and from "How to play". Each step points at data-target. -->
     <div id="tour-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play" tabindex="-1">
+        <div class="tour-spotlight" id="tour-spotlight" aria-hidden="true"></div>
         <div class="modal-content tour-content">
             <div class="tour-top">
-                <span id="tour-progress">Step 1 of 4</span>
+                <span id="tour-progress">Step 1 of 6</span>
                 <button type="button" id="tour-skip" class="secondary-btn close-modal">Skip tour</button>
             </div>
-            <p id="tour-running" hidden>Your game is still running.</p>
-            <section class="tour-step">
-                <h2 tabindex="-1">Turn your sound on</h2>
-                <p>A beep tells everyone when an event ends the turn.</p>
-                <ul>
-                    <li>On iPhone, turn off silent mode. Use the switch or Action button on the side.</li>
-                    <li>On any phone, turn up the media volume.</li>
-                </ul>
-                <p>This page can't tell if your phone is on silent, so try it now.</p>
-                <button type="button" id="tour-test" class="secondary-btn">Test alert</button>
-                <p id="tour-test-result" role="status"></p>
-            </section>
-            <section class="tour-step" hidden>
-                <h2 tabindex="-1">Start and pause</h2>
-                <p>Tap Start Game and put the phone on the table. The dice roll on their own.</p>
-                <p>Tap Pause Game to take a break. Stop ends the game.</p>
-                <p>The screen stays on during a game if your browser allows it.</p>
-            </section>
-            <section class="tour-step" hidden>
-                <h2 tabindex="-1">Players and turns</h2>
-                <p>The current player's name is below the dice. When a roll matches an event, their turn ends and the next player is up.</p>
-                <p>Doubles are the events to start with.</p>
-            </section>
-            <section class="tour-step" hidden>
-                <h2 tabindex="-1">Make it yours</h2>
-                <p>Tap the gear beside Settings to change player names, roll speed, sound and vibration.</p>
-                <p>To change which rolls count as events, open Advanced Settings there.</p>
-            </section>
+            <div class="tour-body">
+                <p id="tour-running" hidden>Your game is still running.</p>
+                <section class="tour-step" data-target=".sound-setting" data-in-settings>
+                    <h2 tabindex="-1">Turn your sound on</h2>
+                    <p>A beep tells everyone when an event ends the turn.</p>
+                    <ul>
+                        <li>On iPhone, turn off silent mode. Use the switch or Action button on the side.</li>
+                        <li>On any phone, turn up the media volume.</li>
+                    </ul>
+                    <p>This page can't tell if your phone is on silent, so try it now.</p>
+                </section>
+                <section class="tour-step" data-target=".action-buttons" hidden>
+                    <h2 tabindex="-1">Start and pause</h2>
+                    <p>Tap Start Game and put the phone on the table. The dice roll on their own.</p>
+                    <p>Tap Pause Game to take a break. Stop ends the game.</p>
+                    <p>The screen stays on during a game if your browser allows it.</p>
+                </section>
+                <section class="tour-step" data-target="#dice-container, #home-current-turn" hidden>
+                    <h2 tabindex="-1">Players and turns</h2>
+                    <p>The current player's name is with the dice. When a roll matches an event, their turn ends and the next player is up.</p>
+                    <p>To change names, use the player list in Settings.</p>
+                </section>
+                <section class="tour-step" data-target=".controls-header" data-in-settings hidden>
+                    <h2 tabindex="-1">Make it yours</h2>
+                    <p>Tap the gear to open or close Settings. Change roll speed, sound<span class="vibration-only">, vibration</span> and game length there.</p>
+                </section>
+                <section class="tour-step" data-target=".player-settings" data-in-settings hidden>
+                    <h2 tabindex="-1">Name your players</h2>
+                    <p>Tap a name to change it. Add or remove players to match your group.</p>
+                </section>
+                <section class="tour-step" data-target="#advanced-settings-btn" data-in-settings hidden>
+                    <h2 tabindex="-1">Choose your events</h2>
+                    <p>Doubles are the events to start with. Open Advanced Settings to change which rolls count.</p>
+                </section>
+            </div>
+            <p id="tour-test-result" role="status"></p>
             <div class="tour-actions">
+                <button type="button" id="tour-test" class="secondary-btn">Test alert</button>
                 <button type="button" id="tour-back" class="secondary-btn" hidden>Back</button>
                 <button type="button" id="tour-next" class="primary-btn">Next</button>
             </div>
@@ -314,9 +324,9 @@
 
     <!-- Audio context for simple beep -->
     <script src="dice-display.js?v=c949ea7deb"></script>
-    <script src="script.js?v=8724c86515"></script>
+    <script src="script.js?v=d00260a023"></script>
     <script src="game-ui.js?v=0c00ce8619"></script>
-    <script src="tour.js?v=dc5cb8e705"></script>
+    <script src="tour.js?v=de651a0d1a"></script>
 </body>
 
 </html>
