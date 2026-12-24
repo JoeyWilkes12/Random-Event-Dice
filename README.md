@@ -12,4 +12,6 @@ A configurable dice roller for group games, with 3D rolling dice, event triggers
 
 It is a static site with no build step. Open `index.html`, or serve the folder. Pushes to `main` are published by GitHub Pages.
 
+After changing a `.js` or `.css` file, run `python3 scripts/stamp-assets.py`. It versions those files in `index.html`, so browsers never pair a new page with a cached old script.
+
 Extracted from [Games-01-public](https://github.com/JoeyWilkes12/Games-01-public) (branch `codex/library-after-dice`, commit `209f189`).
