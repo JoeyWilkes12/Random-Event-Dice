@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="lab-style.css?v=952b3080cb">
     <link rel="stylesheet" href="theme.css?v=0ec90ffa0e">
     <link rel="stylesheet" href="dice-display.css?v=f2c838448a">
-    <link rel="stylesheet" href="mobile.css?v=e18e0bf966">
+    <link rel="stylesheet" href="mobile.css?v=ffe78aef54">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -281,7 +281,7 @@
                 <button type="button" id="tour-skip" class="secondary-btn close-modal">Skip tour</button>
             </div>
             <div class="tour-body">
-                <p id="tour-running" hidden>Your game is still running.</p>
+                <p id="tour-running" hidden>Your game is still running.<span id="tour-pause-first"> Pause it first to test the alert.</span></p>
                 <section class="tour-step" data-target=".sound-setting" data-in-settings>
                     <h2 tabindex="-1">Turn your sound on</h2>
                     <p>A beep tells everyone when an event ends the turn.</p>
@@ -309,7 +309,7 @@
                 </section>
                 <section class="tour-step" data-target=".player-settings" data-in-settings hidden>
                     <h2 tabindex="-1">Name your players</h2>
-                    <p>Tap a name to change it. Add or remove players to match your group.</p>
+                    <p>Tap a name to change it. Drag the handles to change the turn order.</p>
                 </section>
                 <section class="tour-step" data-target="#advanced-settings-btn" data-in-settings hidden>
                     <h2 tabindex="-1">Choose your events</h2>
@@ -317,7 +317,7 @@
                 </section>
             </div>
             <div class="tour-actions">
-                <button type="button" id="tour-test" class="secondary-btn">Test alert</button>
+                <button type="button" id="tour-test" class="secondary-btn" aria-describedby="tour-running">Test alert</button>
                 <button type="button" id="tour-back" class="secondary-btn" hidden>Back</button>
                 <button type="button" id="tour-next" class="primary-btn">Next</button>
             </div>
@@ -326,9 +326,9 @@
 
     <!-- Audio context for simple beep -->
     <script src="dice-display.js?v=c949ea7deb"></script>
-    <script src="script.js?v=970b7c2ef6"></script>
-    <script src="game-ui.js?v=0c00ce8619"></script>
-    <script src="tour.js?v=ffe3a0a89e"></script>
+    <script src="script.js?v=78f618781e"></script>
+    <script src="game-ui.js?v=e13910549e"></script>
+    <script src="tour.js?v=264eadc46e"></script>
 </body>
 
 </html>

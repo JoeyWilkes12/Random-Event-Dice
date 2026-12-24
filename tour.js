@@ -15,6 +15,7 @@
     const back = document.getElementById('tour-back');
     const next = document.getElementById('tour-next');
     const test = document.getElementById('tour-test');
+    const pauseFirst = document.getElementById('tour-pause-first');
     const testResult = document.getElementById('tour-test-result');
     const steps = Array.from(modal.querySelectorAll('.tour-step'));
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -207,6 +208,7 @@
     // layout changes in a running game, without a listener for each
     function follow() {
         frame = requestAnimationFrame(follow);
+        syncWithGame();
         const area = getArea(), target = getTarget();
         if (layoutKey(area) !== last.layout) {
             place();
@@ -228,13 +230,23 @@
         }
     }
 
+    // A test alert in a running game would sound like a real turn change
+    function syncWithGame() {
+        const running = game.isPlaying && !game.isPaused;
+        if (test.disabled === running) return;
+        if (running && document.activeElement === test) steps[current].querySelector('h2').focus({ preventScroll: true });
+        test.disabled = running;
+        document.getElementById('tour-running').hidden = !running;
+    }
+
     function show(index) {
         current = index;
         const finalStep = index === steps.length - 1;
         steps.forEach((step, i) => { step.hidden = i !== index; });
         document.getElementById('tour-progress').textContent = `Step ${index + 1} of ${steps.length}`;
         back.hidden = index === 0;
-        test.hidden = index !== 0;
+        test.hidden = pauseFirst.hidden = index !== 0;
+        syncWithGame();
         testResult.textContent = '';
         skip.hidden = finalStep;
         next.textContent = finalStep ? 'Done' : 'Next';
@@ -248,7 +260,7 @@
         before = { collapsed: settings.classList.contains('collapsed'), scrollY: window.scrollY };
         // On a first visit nothing has focus yet, so closing returns to this button
         if (document.activeElement === document.body) openButton.focus({ preventScroll: true });
-        document.getElementById('tour-running').hidden = !game.isPlaying || game.isPaused;
+        game.endPlayerDrag?.(false);
         root.classList.add('tour-open');
         modal.classList.remove('hidden');
         // After game-ui.js has noted where focus came from
@@ -277,13 +289,6 @@
     skip.addEventListener('click', close);
     back.addEventListener('click', () => show(current - 1));
     next.addEventListener('click', () => current === steps.length - 1 ? close() : show(current + 1));
-    // With Skip hidden, Shift+Tab from the heading would leave the dialog
-    modal.addEventListener('keydown', event => {
-        if (event.key === 'Tab' && event.shiftKey && skip.hidden && !document.activeElement.matches('button')) {
-            event.preventDefault();
-            next.focus();
-        }
-    });
     test.addEventListener('click', () => {
         game.testAlert();
         const { soundEnabled, volume } = game.settings;

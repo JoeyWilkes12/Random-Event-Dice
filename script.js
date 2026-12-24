@@ -407,6 +407,7 @@ class DiceGame {
         this.lastClockTick = 0;
         this.resetRollDelay = 0;
         this.audioCtx = null;
+        this.pendingBeep = null;
         this.canVibrate = typeof navigator.vibrate === 'function';
         this.wakeLock = null;
         this.wakeLockQueue = Promise.resolve();
@@ -605,7 +606,9 @@ class DiceGame {
         if (this.canVibrate && this.settings.vibrationEnabled) navigator.vibrate([150, 75, 150, 75, 300]);
     }
 
-    cancelVibration() {
+    // Nothing from the last event should buzz or beep once play has halted
+    cancelAlert() {
+        this.pendingBeep = null;
         if (this.canVibrate) navigator.vibrate(0);
     }
 
@@ -967,7 +970,7 @@ class DiceGame {
         if (this.dom.skipToEndBtn) {
             this.dom.skipToEndBtn.disabled = true;
         }
-        this.cancelVibration();
+        this.cancelAlert();
         this.syncWakeLock();
     }
 
@@ -1249,25 +1252,32 @@ class DiceGame {
         let moved = false;
         let frame = 0;
 
+        // On phones the pinned Start and Stop bar covers the bottom of the window
+        const bar = this.dom.startBtn.parentElement;
+        const viewBottom = () => getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : window.innerHeight;
+
         const autoScroll = () => {
             const box = list.getBoundingClientRect();
+            const floor = viewBottom();
             // Measured from the start for a row picked up at the edge, so it does not jump
             const top = Math.min(Math.max(box.top, 0) + 40, startY);
-            const bottom = Math.max(Math.min(box.bottom, window.innerHeight) - 40, startY);
+            const bottom = Math.max(Math.min(box.bottom, floor) - 40, startY);
             const past = y < top ? y - top : y > bottom ? y - bottom : 0;
             if (!past) return;
             const distance = clamp(Math.sign(past) * Math.ceil(Math.abs(past) / 5), -10, 10);
             const before = list.scrollTop;
             list.scrollTop += distance;
             // At the end of the list, bring any part outside the window into view
-            if (list.scrollTop === before && (past < 0 ? box.top < 0 : box.bottom > window.innerHeight)) {
+            if (list.scrollTop === before && (past < 0 ? box.top < 0 : box.bottom > floor)) {
                 window.scrollBy({ top: distance, behavior: 'instant' });
             }
         };
 
         const place = () => {
             const box = list.getBoundingClientRect();
-            const top = clamp(y - (startY - itemTop), box.top, box.bottom - item.offsetHeight);
+            // Keep the row in sight, but do not jump one picked up partly behind the bar
+            const floor = Math.min(box.bottom, Math.max(viewBottom(), itemTop + item.offsetHeight));
+            const top = clamp(y - (startY - itemTop), box.top, floor - item.offsetHeight);
             const offset = clamp(top - box.top + list.scrollTop - contentTop, -from * step, (items.length - 1 - from) * step);
             to = from + Math.round(offset / step);
             items.forEach((row, i) => {
@@ -1727,7 +1737,7 @@ class DiceGame {
                 this.settings.soundEnabled = s.soundEnabled;
                 this.dom.inputs.sound.checked = s.soundEnabled;
             }
-            if (s.vibrationEnabled !== undefined) {
+            if (typeof s.vibrationEnabled === 'boolean') {
                 this.settings.vibrationEnabled = s.vibrationEnabled;
                 this.dom.inputs.vibration.checked = s.vibrationEnabled;
             }
@@ -1990,13 +2000,14 @@ class DiceGame {
         // Keep analytics interval running or pause it? 
         // Let's pause it to avoid unnecessary updates
         clearInterval(this.analyticsUpdateInterval);
-        this.cancelVibration();
+        this.cancelAlert();
         this.syncWakeLock();
 
         console.debug('[Game] Paused');
     }
 
     resumeGame() {
+        this.unlockAudio();
         this.isPaused = false;
         this.dom.startBtn.textContent = 'Pause Game';
         this.dom.startBtn.classList.remove('paused');
@@ -2049,10 +2060,12 @@ class DiceGame {
 
         // Update timer display to show 00:00
         this.dom.timerDisplay.textContent = '00:00';
+        this.cancelAlert();
         this.syncWakeLock();
     }
 
     extendGame() {
+        this.unlockAudio();
         // Add 10 minutes
         this.timeLeft = 10 * 60;
         this.timeRemainingMs = this.timeLeft * 1000;
@@ -2123,7 +2136,7 @@ class DiceGame {
         this.clearAlert();
         this.dom.timerDisplay.textContent = `${this.settings.duration.toString().padStart(2, '0')}:00`;
 
-        this.cancelVibration();
+        this.cancelAlert();
         this.syncWakeLock();
 
         console.debug('[Game] Stopped');
@@ -2275,7 +2288,8 @@ class DiceGame {
         if (this.settings.soundEnabled) {
             this.playBeep();
         }
-        this.vibrateAlert();
+        // Switching to 2D can settle a roll while paused
+        if (!this.isPaused) this.vibrateAlert();
 
         // Reset rolls counter on event
         this.rollsSinceLastEvent = 0;
@@ -2317,7 +2331,8 @@ class DiceGame {
 
     // Browsers only allow audio after a tap, so call this from one
     unlockAudio() {
-        if (!this.audioCtx) {
+        // A closed context can never play again
+        if (!this.audioCtx || this.audioCtx.state === 'closed') {
             this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
         this.resumeAudio();
@@ -2339,10 +2354,13 @@ class DiceGame {
     playBeep() {
         if (!this.audioCtx) return;
         if (this.audioCtx.state !== 'running') {
-            // Beeps queued on stopped audio would all sound at once later, so drop late ones
-            const asked = performance.now();
+            // Beeps queued on stopped audio would all sound at once later, so keep only
+            // the newest, and drop it if it is late or cancelAlert has cleared it
+            const beep = this.pendingBeep = { asked: performance.now() };
             this.resumeAudio().then(() => {
-                if (this.audioCtx.state === 'running' && performance.now() - asked < 1000) this.playBeep();
+                if (this.pendingBeep !== beep) return;
+                this.pendingBeep = null;
+                if (this.audioCtx.state === 'running' && performance.now() - beep.asked < 1000) this.playBeep();
             });
             return;
         }

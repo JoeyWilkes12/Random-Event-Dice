@@ -23,7 +23,7 @@ button, a, input, select, summary, label { touch-action: manipulation; }
 #tour-btn { grid-column: 1; grid-row: 2; justify-self: start; align-self: center; }
 
 /* The bar covers the end of the page, so the page leaves room for it */
-@media (max-width: 760px), (max-height: 500px) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
     :root { --action-height: max(48px, 3rem); --action-space: calc(var(--action-height) + 37px + env(safe-area-inset-bottom)); }
     html { scroll-padding: 12px 0 var(--action-space); }
     body { padding-bottom: var(--action-space); }
@@ -51,7 +51,7 @@ button, a, input, select, summary, label { touch-action: manipulation; }
 }
 
 /* A phone on its side: the turn sits beside the dice */
-@media (max-height: 500px) {
+@media (min-width: 560px) and (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
     body { padding-top: max(8px, env(safe-area-inset-top)); }
     .app-container { gap: 8px 16px; }
     .app-container > header { padding-block: 6px; }
@@ -62,7 +62,7 @@ button, a, input, select, summary, label { touch-action: manipulation; }
     .turn-status { grid-row: 2; align-self: center; }
     .extend-btn { grid-row: 3; }
 }
-@media (min-width: 761px) and (max-height: 500px) {
+@media (min-width: 761px) and (max-height: 500px) and (pointer: coarse) {
     .app-container { grid-template-columns: minmax(0, 1fr) 260px; }
 }
 
