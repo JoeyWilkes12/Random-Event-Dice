@@ -407,6 +407,9 @@ class DiceGame {
         this.lastClockTick = 0;
         this.resetRollDelay = 0;
         this.audioCtx = null;
+        this.canVibrate = typeof navigator.vibrate === 'function';
+        this.wakeLock = null;
+        this.wakeLockQueue = Promise.resolve();
         this.diceValues = [];
         this.pendingRoll = null;
         this.rollRevealTimeout = null;
@@ -436,6 +439,7 @@ class DiceGame {
             duration: 60, // minutes
             volume: 100, // 0-100
             soundEnabled: true,
+            vibrationEnabled: true,
             seed: null, // null = random, number = deterministic
             eventDefinitions: this.getDefaultEventDefinitions(),
             // Player configuration
@@ -490,6 +494,7 @@ class DiceGame {
                 duration: document.getElementById('duration-input'),
                 volume: document.getElementById('volume-input'),
                 sound: document.getElementById('sound-toggle'),
+                vibration: document.getElementById('vibration-toggle'),
                 seed: document.getElementById('seed-select')
             },
             rollsCounter: document.getElementById('rolls-count'),
@@ -539,6 +544,7 @@ class DiceGame {
         this.analytics.onTimelineUpdate = () => this.drawTimelineGraph();
 
         this.initTimerToggle();
+        this.initPhoneSupport();
         this.init();
     }
 
@@ -574,6 +580,59 @@ class DiceGame {
             : this.motionPreference.matches ? '3D dice with motion reduced to match your device preference.'
             : this.settings.diceSides !== 6 ? 'Custom-sided dice use numbered 3D blocks.'
             : '3D settles with each roll. Choose 2D for instant results.';
+    }
+
+    initPhoneSupport() {
+        if (!this.canVibrate) {
+            document.getElementById('vibration-hint').textContent = "Not available: this browser can't vibrate your phone.";
+        }
+        this.showVibrationSetting();
+        this.dom.inputs.vibration.addEventListener('change', (e) => this.updateSettings('vibrationEnabled', e.target.checked));
+
+        // Calls, Siri and app switching can stop the audio. Bring it back on return,
+        // or on the next tap if the browser insists on one.
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.resumeAudio();
+            this.syncWakeLock();
+        });
+        document.addEventListener('click', () => this.resumeAudio());
+    }
+
+    // An unsupported browser keeps the saved choice for export but never shows it as on
+    showVibrationSetting() {
+        this.dom.inputs.vibration.checked = this.canVibrate && this.settings.vibrationEnabled;
+        if (!this.canVibrate) this.dom.inputs.vibration.disabled = true;
+    }
+
+    vibrateAlert() {
+        if (this.canVibrate && this.settings.vibrationEnabled) navigator.vibrate([150, 75, 150, 75, 300]);
+    }
+
+    cancelVibration() {
+        if (this.canVibrate) navigator.vibrate(0);
+    }
+
+    // Keep the screen on only while a game is running. Changes run in order,
+    // so a pause during a pending request still releases the lock.
+    syncWakeLock() {
+        if (!navigator.wakeLock) return;
+        this.wakeLockQueue = this.wakeLockQueue.then(async () => {
+            const wanted = this.isPlaying && !this.isPaused && !document.hidden;
+            if (this.wakeLock?.released) this.wakeLock = null;
+            if (wanted && !this.wakeLock) {
+                this.wakeLock = await navigator.wakeLock.request('screen');
+            } else if (!wanted && this.wakeLock) {
+                const lock = this.wakeLock;
+                this.wakeLock = null;
+                await lock.release();
+            }
+        }).catch(() => { /* Low battery or browser policy: the game still works. */ });
+    }
+
+    // With the controls pinned on phones, a game can start while Settings fills the screen
+    showDice() {
+        const area = this.dom.diceContainer.parentElement;
+        if (area.getBoundingClientRect().top < 0) area.scrollIntoView();
     }
 
     initTimerToggle() {
@@ -911,6 +970,8 @@ class DiceGame {
         if (this.dom.skipToEndBtn) {
             this.dom.skipToEndBtn.disabled = true;
         }
+        this.cancelVibration();
+        this.syncWakeLock();
     }
 
     // Flash analytics panel on event
@@ -1017,7 +1078,7 @@ class DiceGame {
     }
 
     updateSettings(key, value) {
-        if (key !== 'soundEnabled' && key !== 'seed') {
+        if (key !== 'soundEnabled' && key !== 'vibrationEnabled' && key !== 'seed') {
             value = Number(value);
         }
 
@@ -1348,6 +1409,7 @@ class DiceGame {
                 duration: this.settings.duration,
                 volume: this.settings.volume,
                 soundEnabled: this.settings.soundEnabled,
+                vibrationEnabled: this.settings.vibrationEnabled,
                 seed: this.settings.seed
             },
             players: this.settings.players,
@@ -1526,6 +1588,10 @@ class DiceGame {
                 this.settings.soundEnabled = s.soundEnabled;
                 this.dom.inputs.sound.checked = s.soundEnabled;
             }
+            if (s.vibrationEnabled !== undefined) {
+                this.settings.vibrationEnabled = s.vibrationEnabled;
+                this.showVibrationSetting();
+            }
             if (s.seed !== undefined) {
                 this.settings.seed = s.seed;
                 if (this.dom.inputs.seed) {
@@ -1697,12 +1763,7 @@ class DiceGame {
             return;
         }
 
-        if (!this.audioCtx) {
-            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (this.audioCtx.state === 'suspended') {
-            this.audioCtx.resume();
-        }
+        this.unlockAudio();
 
         // Validate settings before starting
         if (this.checkWarning()) {
@@ -1761,8 +1822,10 @@ class DiceGame {
             this.updateAnalyticsUI();
         }, 500);
 
+        this.showDice();
         this.startTimer(true);
         this.startRollLoop();
+        this.syncWakeLock();
 
         console.debug('[Game] Started');
     }
@@ -1788,6 +1851,8 @@ class DiceGame {
         // Keep analytics interval running or pause it? 
         // Let's pause it to avoid unnecessary updates
         clearInterval(this.analyticsUpdateInterval);
+        this.cancelVibration();
+        this.syncWakeLock();
 
         console.debug('[Game] Paused');
     }
@@ -1811,6 +1876,9 @@ class DiceGame {
         this.analyticsUpdateInterval = setInterval(() => {
             this.updateAnalyticsUI();
         }, 500);
+
+        this.showDice();
+        this.syncWakeLock();
 
         console.debug('[Game] Resumed');
     }
@@ -1842,6 +1910,7 @@ class DiceGame {
 
         // Update timer display to show 00:00
         this.dom.timerDisplay.textContent = '00:00';
+        this.syncWakeLock();
     }
 
     extendGame() {
@@ -1878,6 +1947,8 @@ class DiceGame {
             this.updateAnalyticsUI();
         }, 500);
 
+        this.syncWakeLock();
+
         console.debug('[Game] Extended by 10 minutes');
     }
 
@@ -1912,6 +1983,9 @@ class DiceGame {
 
         this.clearAlert();
         this.dom.timerDisplay.textContent = `${this.settings.duration.toString().padStart(2, '0')}:00`;
+
+        this.cancelVibration();
+        this.syncWakeLock();
 
         console.debug('[Game] Stopped');
     }
@@ -1962,6 +2036,7 @@ class DiceGame {
 
     setInputsDisabled(disabled) {
         Object.values(this.dom.inputs).forEach(input => { input.disabled = disabled; });
+        if (!this.canVibrate) this.dom.inputs.vibration.disabled = true;
     }
 
     renderDice(placeholder = false) {
@@ -2062,6 +2137,7 @@ class DiceGame {
         if (this.settings.soundEnabled) {
             this.playBeep();
         }
+        this.vibrateAlert();
 
         // Reset rolls counter on event
         this.rollsSinceLastEvent = 0;
@@ -2101,8 +2177,37 @@ class DiceGame {
         diceEls.forEach(el => el.classList.remove('match'));
     }
 
+    // Browsers only allow audio after a tap, so call this from one
+    unlockAudio() {
+        if (!this.audioCtx) {
+            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        this.resumeAudio();
+    }
+
+    // iOS reports "interrupted" as well as "suspended"
+    resumeAudio() {
+        if (!this.audioCtx || this.audioCtx.state === 'running') return Promise.resolve();
+        return this.audioCtx.resume().catch(() => { /* The next tap tries again. */ });
+    }
+
+    // The same sound and vibration as an event, without touching the game
+    testAlert() {
+        this.unlockAudio();
+        if (this.settings.soundEnabled) this.playBeep();
+        this.vibrateAlert();
+    }
+
     playBeep() {
         if (!this.audioCtx) return;
+        if (this.audioCtx.state !== 'running') {
+            // Beeps queued on stopped audio would all sound at once later, so drop late ones
+            const asked = performance.now();
+            this.resumeAudio().then(() => {
+                if (this.audioCtx.state === 'running' && performance.now() - asked < 1000) this.playBeep();
+            });
+            return;
+        }
 
         const oscillator = this.audioCtx.createOscillator();
         const gainNode = this.audioCtx.createGain();

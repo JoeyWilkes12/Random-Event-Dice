@@ -4,13 +4,14 @@
 <head>
     <script src="theme.js?v=b025f2ef5d"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Random Event Dice Generator</title>
     <link rel="stylesheet" href="style.css?v=8190975773">
     <link rel="stylesheet" href="game-foundation.css?v=4d15b278f9">
     <link rel="stylesheet" href="lab-style.css?v=b7917cbb49">
     <link rel="stylesheet" href="theme.css?v=0ec90ffa0e">
     <link rel="stylesheet" href="dice-display.css?v=f2c838448a">
+    <link rel="stylesheet" href="mobile.css?v=272673b864">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 </head>
 
@@ -30,6 +31,8 @@
                 </button>
             </div>
         </header>
+
+        <button type="button" id="tour-btn" class="secondary-btn">How to play</button>
 
         <main class="game-area">
             <div class="dice-container" id="dice-container">
@@ -138,6 +141,12 @@
                     <input type="checkbox" id="sound-toggle" checked>
                     <label for="sound-toggle">Enable Sound Alert</label>
                 </div>
+
+                <div class="control-group checkbox-group">
+                    <input type="checkbox" id="vibration-toggle" aria-describedby="vibration-hint" checked>
+                    <label for="vibration-toggle">Enable Vibration</label>
+                </div>
+                <p class="dice-display-hint vibration-hint" id="vibration-hint">Vibration works on most Android phones. Some browsers ignore it.</p>
 
                 <div class="control-group">
                     <label for="volume-input">Volume</label>
@@ -261,10 +270,53 @@
         </div>
     </div>
 
+    <!-- Tour: opens on a first visit and from "How to play" -->
+    <div id="tour-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="How to play" tabindex="-1">
+        <div class="modal-content tour-content">
+            <div class="tour-top">
+                <span id="tour-progress">Step 1 of 4</span>
+                <button type="button" id="tour-skip" class="secondary-btn close-modal">Skip tour</button>
+            </div>
+            <p id="tour-running" hidden>Your game is still running.</p>
+            <section class="tour-step">
+                <h2 tabindex="-1">Turn your sound on</h2>
+                <p>A beep tells everyone when an event ends the turn.</p>
+                <ul>
+                    <li>On iPhone, turn off silent mode. Use the switch or Action button on the side.</li>
+                    <li>On any phone, turn up the media volume.</li>
+                </ul>
+                <p>This page can't tell if your phone is on silent, so try it now.</p>
+                <button type="button" id="tour-test" class="secondary-btn">Test alert</button>
+                <p id="tour-test-result" role="status"></p>
+            </section>
+            <section class="tour-step" hidden>
+                <h2 tabindex="-1">Start and pause</h2>
+                <p>Tap Start Game and put the phone on the table. The dice roll on their own.</p>
+                <p>Tap Pause Game to take a break. Stop ends the game.</p>
+                <p>The screen stays on during a game if your browser allows it.</p>
+            </section>
+            <section class="tour-step" hidden>
+                <h2 tabindex="-1">Players and turns</h2>
+                <p>The current player's name is below the dice. When a roll matches an event, their turn ends and the next player is up.</p>
+                <p>Doubles are the events to start with.</p>
+            </section>
+            <section class="tour-step" hidden>
+                <h2 tabindex="-1">Make it yours</h2>
+                <p>Tap the gear beside Settings to change player names, roll speed, sound and vibration.</p>
+                <p>To change which rolls count as events, open Advanced Settings there.</p>
+            </section>
+            <div class="tour-actions">
+                <button type="button" id="tour-back" class="secondary-btn" hidden>Back</button>
+                <button type="button" id="tour-next" class="primary-btn">Next</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Audio context for simple beep -->
     <script src="dice-display.js?v=c949ea7deb"></script>
-    <script src="script.js?v=9be05ebbda"></script>
-    <script src="game-ui.js?v=83f679d902"></script>
+    <script src="script.js?v=8724c86515"></script>
+    <script src="game-ui.js?v=0c00ce8619"></script>
+    <script src="tour.js?v=dc5cb8e705"></script>
 </body>
 
 </html>

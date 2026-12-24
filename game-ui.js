@@ -20,7 +20,7 @@
             if (event.key !== 'Tab') return;
             const items = focusable(dialog);
             if (!items.length) return;
-            if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1).focus(); }
+            if (event.shiftKey && (document.activeElement === items[0] || document.activeElement === dialog)) { event.preventDefault(); items.at(-1).focus(); }
             if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus(); }
         });
     }

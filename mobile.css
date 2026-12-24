@@ -1,0 +1,85 @@
+/* Phone use: safe areas, thumb reach and touch targets. Also the tour. */
+body {
+    padding-left: max(clamp(12px, 3vw, 32px), env(safe-area-inset-left));
+    padding-right: max(clamp(12px, 3vw, 32px), env(safe-area-inset-right));
+    padding-top: max(clamp(12px, 3vw, 32px), env(safe-area-inset-top));
+    padding-bottom: max(clamp(12px, 3vw, 32px), env(safe-area-inset-bottom));
+}
+.modal {
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.modal-content { max-width: 100%; max-height: 100%; overscroll-behavior: contain; }
+button, a, input, select, summary, label { touch-action: manipulation; }
+/* iOS zooms the page when a focused field has smaller text */
+.appearance-control select { font-size: 1rem; }
+
+/* The whole checkbox row is the touch target */
+.checkbox-group { position: relative; }
+.checkbox-group label::after { content: ''; position: absolute; inset: 0; }
+.checkbox-group input { position: relative; z-index: 1; }
+.checkbox-group:has(input:disabled), .checkbox-group:has(input:disabled) * { cursor: not-allowed; }
+#vibration-toggle:disabled + label { opacity: .7; }
+
+/* Shares the row with the theme control */
+#tour-btn { grid-column: 1; grid-row: 2; justify-self: start; align-self: center; }
+
+/* The bar covers the end of the page, so the page leaves room for it */
+@media (max-width: 760px), (max-height: 500px) {
+    :root { --action-height: max(48px, 3rem); --action-space: calc(var(--action-height) + 37px + env(safe-area-inset-bottom)); }
+    html { scroll-padding: 12px 0 var(--action-space); }
+    body { padding-bottom: var(--action-space); }
+    .action-buttons {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 50;
+        padding: 10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+        background: var(--lab-paper);
+        border-top: 1px solid var(--border-control);
+    }
+    .action-buttons button { min-height: var(--action-height); padding-block: 8px; }
+    .settings-content { margin-bottom: 0; }
+    .settings-content.collapsed + .action-buttons { margin: 0; }
+    .controls-header:has(+ .settings-content.collapsed) { margin-bottom: 0; }
+    .vibration-hint { grid-column: 1 / -1; }
+    .checkbox-group { padding-top: 0; }
+    .app-container > header { padding-block: 12px; }
+    .app-container > .appearance-bar { margin: 0; }
+}
+
+@media (max-width: 760px) {
+    .app-container { gap: 12px; }
+    .game-area { padding: 12px 16px 20px; gap: 16px; }
+}
+
+/* A phone on its side: the turn sits beside the dice */
+@media (max-height: 500px) {
+    body { padding-top: max(8px, env(safe-area-inset-top)); }
+    .app-container { gap: 8px 16px; }
+    .app-container > header { padding-block: 6px; }
+    .game-area { display: grid; grid-template-columns: minmax(250px, 3fr) minmax(0, 2fr); align-content: center; min-height: 0; padding: 0 12px 8px; gap: 8px 20px; }
+    .dice-container { grid-row: 1 / span 3; }
+    .game-area > :not(.dice-container) { grid-column: 2; margin: 0; }
+    .alert-message { grid-row: 1; }
+    .turn-status { grid-row: 2; align-self: center; }
+    .extend-btn { grid-row: 3; }
+}
+@media (min-width: 761px) and (max-height: 500px) {
+    .app-container { grid-template-columns: minmax(0, 1fr) 260px; }
+}
+
+/* Keep the timer beside the title so the turn stays above the bar */
+@media (max-width: 359px) { .app-container > header h1 { flex-basis: 0; font-size: 1.2rem; } }
+
+.tour-content { display: block; width: min(440px, 100%); padding: 20px; }
+.tour-top, .tour-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-top { color: var(--lab-muted); font-size: .875rem; }
+.tour-content h2 { margin: 16px 0 0; font-size: 1.5rem; outline: none; }
+.tour-content p, .tour-content ul { margin: 12px 0 0; line-height: 1.55; }
+.tour-content ul { padding-left: 1.25rem; }
+.tour-content li + li { margin-top: 6px; }
+#tour-running { padding: 8px 12px; background: var(--lab-soft); }
+#tour-test { width: 100%; margin-top: 16px; }
+#tour-test-result { min-height: 1.55em; font-size: .875rem; color: var(--lab-muted); }
+.tour-actions { margin-top: 20px; }
+#tour-next { flex: 1; }
+.tour-content [hidden] { display: none; }
