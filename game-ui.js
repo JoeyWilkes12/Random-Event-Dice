@@ -20,8 +20,12 @@
             if (event.key !== 'Tab') return;
             const items = focusable(dialog);
             if (!items.length) return;
-            if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1).focus(); }
-            if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus(); }
+            // Focus can also be on something Tab skips, such as a heading or the dialog itself
+            const direction = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+            if (!items.some(item => document.activeElement.compareDocumentPosition(item) & direction)) {
+                event.preventDefault();
+                items.at(event.shiftKey ? -1 : 0).focus();
+            }
         });
     }
 })();

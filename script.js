@@ -407,6 +407,11 @@ class DiceGame {
         this.lastClockTick = 0;
         this.resetRollDelay = 0;
         this.audioCtx = null;
+        this.pendingBeep = null;
+        this.beeps = new Set(); // Sounding now. Fast rolls can overlap them.
+        this.canVibrate = typeof navigator.vibrate === 'function';
+        this.wakeLock = null;
+        this.wakeLockQueue = Promise.resolve();
         this.diceValues = [];
         this.pendingRoll = null;
         this.rollRevealTimeout = null;
@@ -436,6 +441,7 @@ class DiceGame {
             duration: 60, // minutes
             volume: 100, // 0-100
             soundEnabled: true,
+            vibrationEnabled: true,
             seed: null, // null = random, number = deterministic
             eventDefinitions: this.getDefaultEventDefinitions(),
             // Player configuration
@@ -490,6 +496,7 @@ class DiceGame {
                 duration: document.getElementById('duration-input'),
                 volume: document.getElementById('volume-input'),
                 sound: document.getElementById('sound-toggle'),
+                vibration: document.getElementById('vibration-toggle'),
                 seed: document.getElementById('seed-select')
             },
             rollsCounter: document.getElementById('rolls-count'),
@@ -540,6 +547,7 @@ class DiceGame {
         this.analytics.onTimelineUpdate = () => this.drawTimelineGraph();
 
         this.initTimerToggle();
+        this.initPhoneSupport();
         this.init();
     }
 
@@ -575,6 +583,60 @@ class DiceGame {
             : this.motionPreference.matches ? '3D dice with motion reduced to match your device preference.'
             : this.settings.diceSides !== 6 ? 'Custom-sided dice use numbered 3D blocks.'
             : '3D settles with each roll. Choose 2D for instant results.';
+    }
+
+    initPhoneSupport() {
+        // Safari on iPhone has no vibration, so nothing on the page offers it there.
+        // The saved choice still imports and exports.
+        if (!this.canVibrate) {
+            document.querySelectorAll('.vibration-only').forEach(el => el.classList.add('hidden'));
+        }
+        this.dom.inputs.vibration.checked = this.settings.vibrationEnabled;
+        this.dom.inputs.vibration.addEventListener('change', (e) => this.updateSettings('vibrationEnabled', e.target.checked));
+
+        // Calls, Siri and app switching can stop the audio. Bring it back on return,
+        // or on the next tap if the browser insists on one.
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.resumeAudio();
+            this.syncWakeLock();
+        });
+        document.addEventListener('click', () => this.resumeAudio());
+    }
+
+    vibrateAlert() {
+        if (this.canVibrate && this.settings.vibrationEnabled) navigator.vibrate([150, 75, 150, 75, 300]);
+    }
+
+    // Nothing from the last event should buzz or beep once play has halted
+    cancelAlert() {
+        this.pendingBeep = null;
+        this.beeps.forEach(beep => beep.stop());
+        this.beeps.clear();
+        if (this.canVibrate) navigator.vibrate(0);
+    }
+
+    // Keep the screen on only while a game is running. Changes run in order,
+    // so a pause during a pending request still releases the lock.
+    syncWakeLock() {
+        if (!navigator.wakeLock) return;
+        this.wakeLockQueue = this.wakeLockQueue.then(async () => {
+            const wanted = this.isPlaying && !this.isPaused && !document.hidden;
+            if (this.wakeLock?.released) this.wakeLock = null;
+            if (wanted && !this.wakeLock) {
+                this.wakeLock = await navigator.wakeLock.request('screen');
+            } else if (!wanted && this.wakeLock) {
+                const lock = this.wakeLock;
+                this.wakeLock = null;
+                await lock.release();
+            }
+        }).catch(() => { /* Low battery or browser policy: the game still works. */ });
+    }
+
+    // With the controls pinned on phones, a game can start while Settings fills the screen
+    showDice() {
+        if (getComputedStyle(this.dom.startBtn.parentElement).position !== 'fixed') return;
+        const area = this.dom.diceContainer.parentElement;
+        if (area.getBoundingClientRect().top < 0) area.scrollIntoView();
     }
 
     initTimerToggle() {
@@ -912,6 +974,8 @@ class DiceGame {
         if (this.dom.skipToEndBtn) {
             this.dom.skipToEndBtn.disabled = true;
         }
+        this.cancelAlert();
+        this.syncWakeLock();
     }
 
     // Flash analytics panel on event
@@ -1018,7 +1082,7 @@ class DiceGame {
     }
 
     updateSettings(key, value) {
-        if (key !== 'soundEnabled' && key !== 'seed') {
+        if (key !== 'soundEnabled' && key !== 'vibrationEnabled' && key !== 'seed') {
             value = Number(value);
         }
 
@@ -1192,25 +1256,32 @@ class DiceGame {
         let moved = false;
         let frame = 0;
 
+        // On phones the pinned Start and Stop bar covers the bottom of the window
+        const bar = this.dom.startBtn.parentElement;
+        const viewBottom = () => getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : window.innerHeight;
+
         const autoScroll = () => {
             const box = list.getBoundingClientRect();
+            const floor = viewBottom();
             // Measured from the start for a row picked up at the edge, so it does not jump
             const top = Math.min(Math.max(box.top, 0) + 40, startY);
-            const bottom = Math.max(Math.min(box.bottom, window.innerHeight) - 40, startY);
+            const bottom = Math.max(Math.min(box.bottom, floor) - 40, startY);
             const past = y < top ? y - top : y > bottom ? y - bottom : 0;
             if (!past) return;
             const distance = clamp(Math.sign(past) * Math.ceil(Math.abs(past) / 5), -10, 10);
             const before = list.scrollTop;
             list.scrollTop += distance;
             // At the end of the list, bring any part outside the window into view
-            if (list.scrollTop === before && (past < 0 ? box.top < 0 : box.bottom > window.innerHeight)) {
+            if (list.scrollTop === before && (past < 0 ? box.top < 0 : box.bottom > floor)) {
                 window.scrollBy({ top: distance, behavior: 'instant' });
             }
         };
 
         const place = () => {
             const box = list.getBoundingClientRect();
-            const top = clamp(y - (startY - itemTop), box.top, box.bottom - item.offsetHeight);
+            // Keep the row in sight, but do not jump one picked up partly behind the bar
+            const floor = Math.min(box.bottom, Math.max(viewBottom(), itemTop + item.offsetHeight));
+            const top = clamp(y - (startY - itemTop), box.top, floor - item.offsetHeight);
             const offset = clamp(top - box.top + list.scrollTop - contentTop, -from * step, (items.length - 1 - from) * step);
             to = from + Math.round(offset / step);
             items.forEach((row, i) => {
@@ -1491,6 +1562,7 @@ class DiceGame {
                 duration: this.settings.duration,
                 volume: this.settings.volume,
                 soundEnabled: this.settings.soundEnabled,
+                vibrationEnabled: this.settings.vibrationEnabled,
                 seed: this.settings.seed
             },
             players: this.settings.players,
@@ -1669,6 +1741,10 @@ class DiceGame {
                 this.settings.soundEnabled = s.soundEnabled;
                 this.dom.inputs.sound.checked = s.soundEnabled;
             }
+            if (typeof s.vibrationEnabled === 'boolean') {
+                this.settings.vibrationEnabled = s.vibrationEnabled;
+                this.dom.inputs.vibration.checked = s.vibrationEnabled;
+            }
             if (s.seed !== undefined) {
                 this.settings.seed = s.seed;
                 if (this.dom.inputs.seed) {
@@ -1840,12 +1916,8 @@ class DiceGame {
             return;
         }
 
-        if (!this.audioCtx) {
-            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (this.audioCtx.state === 'suspended') {
-            this.audioCtx.resume();
-        }
+        this.cancelAlert();
+        this.unlockAudio();
 
         // Validate settings before starting
         if (this.checkWarning()) {
@@ -1904,8 +1976,10 @@ class DiceGame {
             this.updateAnalyticsUI();
         }, 500);
 
+        this.showDice();
         this.startTimer(true);
         this.startRollLoop();
+        this.syncWakeLock();
 
         console.debug('[Game] Started');
     }
@@ -1931,11 +2005,15 @@ class DiceGame {
         // Keep analytics interval running or pause it? 
         // Let's pause it to avoid unnecessary updates
         clearInterval(this.analyticsUpdateInterval);
+        this.cancelAlert();
+        this.syncWakeLock();
 
         console.debug('[Game] Paused');
     }
 
     resumeGame() {
+        this.cancelAlert(); // A test alert must not carry into play
+        this.unlockAudio();
         this.isPaused = false;
         this.dom.startBtn.textContent = 'Pause Game';
         this.dom.startBtn.classList.remove('paused');
@@ -1954,6 +2032,9 @@ class DiceGame {
         this.analyticsUpdateInterval = setInterval(() => {
             this.updateAnalyticsUI();
         }, 500);
+
+        this.showDice();
+        this.syncWakeLock();
 
         console.debug('[Game] Resumed');
     }
@@ -1985,9 +2066,13 @@ class DiceGame {
 
         // Update timer display to show 00:00
         this.dom.timerDisplay.textContent = '00:00';
+        this.cancelAlert();
+        this.syncWakeLock();
     }
 
     extendGame() {
+        this.cancelAlert();
+        this.unlockAudio();
         // Add 10 minutes
         this.timeLeft = 10 * 60;
         this.timeRemainingMs = this.timeLeft * 1000;
@@ -2020,6 +2105,8 @@ class DiceGame {
         this.analyticsUpdateInterval = setInterval(() => {
             this.updateAnalyticsUI();
         }, 500);
+
+        this.syncWakeLock();
 
         console.debug('[Game] Extended by 10 minutes');
     }
@@ -2055,6 +2142,9 @@ class DiceGame {
 
         this.clearAlert();
         this.dom.timerDisplay.textContent = `${this.settings.duration.toString().padStart(2, '0')}:00`;
+
+        this.cancelAlert();
+        this.syncWakeLock();
 
         console.debug('[Game] Stopped');
     }
@@ -2202,8 +2292,10 @@ class DiceGame {
         const diceEls = document.querySelectorAll('.die');
         diceEls.forEach(el => el.classList.add('match'));
 
-        if (this.settings.soundEnabled) {
-            this.playBeep();
+        // Switching to 2D can settle a roll while paused: show it, but stay quiet
+        if (!this.isPaused) {
+            if (this.settings.soundEnabled) this.playBeep();
+            this.vibrateAlert();
         }
 
         // Reset rolls counter on event
@@ -2244,8 +2336,41 @@ class DiceGame {
         diceEls.forEach(el => el.classList.remove('match'));
     }
 
+    // Browsers only allow audio after a tap, so call this from one
+    unlockAudio() {
+        // A closed context can never play again
+        if (!this.audioCtx || this.audioCtx.state === 'closed') {
+            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        this.resumeAudio();
+    }
+
+    // iOS reports "interrupted" as well as "suspended"
+    resumeAudio() {
+        if (!this.audioCtx || this.audioCtx.state === 'running') return Promise.resolve();
+        return this.audioCtx.resume().catch(() => { /* The next tap tries again. */ });
+    }
+
+    // The same sound and vibration as an event, without touching the game
+    testAlert() {
+        this.unlockAudio();
+        if (this.settings.soundEnabled) this.playBeep();
+        this.vibrateAlert();
+    }
+
     playBeep() {
         if (!this.audioCtx) return;
+        if (this.audioCtx.state !== 'running') {
+            // Beeps queued on stopped audio would all sound at once later, so keep only
+            // the newest, and drop it if it is late or cancelAlert has cleared it
+            const beep = this.pendingBeep = { asked: performance.now() };
+            this.resumeAudio().then(() => {
+                if (this.pendingBeep !== beep) return;
+                this.pendingBeep = null;
+                if (this.audioCtx.state === 'running' && performance.now() - beep.asked < 1000) this.playBeep();
+            });
+            return;
+        }
 
         const oscillator = this.audioCtx.createOscillator();
         const gainNode = this.audioCtx.createGain();
@@ -2263,6 +2388,8 @@ class DiceGame {
         gainNode.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.5);
 
         oscillator.start();
+        this.beeps.add(oscillator);
+        oscillator.onended = () => this.beeps.delete(oscillator);
         oscillator.stop(this.audioCtx.currentTime + 0.5);
     }
 
